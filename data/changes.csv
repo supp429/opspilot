@@ -1,26 +1,35 @@
 change_id,cluster_id,environment,type,short_description,state,risk,planned_start,planned_end,assigned_to
-CHG004024,ocp-dev-01,dev,normal,Update image registry storage config,Closed,moderate,2026-12-15 20:24:00,2026-12-15 20:54:00,Platform SRE
-CHG004023,aro-prod-01,prod,normal,Patch worker node OS image,Closed,moderate,2026-12-15 20:06:00,2026-12-15 20:36:00,Platform SRE
-CHG004025,ocp-prod-01,prod,normal,Roll out ArgoCD application set update,Closed,moderate,2026-12-15 19:18:00,2026-12-15 19:48:00,Platform SRE
-CHG004018,aro-prod-01,prod,normal,Scale machine pool,Closed,low,2026-12-15 19:00:00,2026-12-15 21:00:00,Storage Ops
-CHG004015,ocp-prod-02,prod,normal,Deploy NVIDIA GPU operator update,Scheduled,moderate,2026-12-15 15:00:00,2026-12-15 17:00:00,Security Ops
-CHG004001,ocp-dev-01,dev,normal,Patch worker node OS image,Implement,low,2026-12-15 09:00:00,2026-12-15 11:00:00,Storage Ops
-CHG004007,ocp-test-01,test,normal,Rotate ingress certificates,Scheduled,low,2026-12-15 09:00:00,2026-12-15 11:00:00,Security Ops
-CHG004022,tanzu-prod-01,prod,emergency,Rotate ingress certificates,Closed,moderate,2026-12-15 09:00:00,2026-12-15 11:00:00,Platform SRE
-CHG004016,aro-prod-01,prod,emergency,Upgrade OpenShift minor version,Closed,high,2026-12-15 01:00:00,2026-12-15 03:00:00,App Support
-CHG004003,ocp-dev-01,dev,normal,Helm release upgrade for shared monitoring stack,Scheduled,high,2026-12-14 20:00:00,2026-12-14 22:00:00,Storage Ops
-CHG004004,aro-dev-01,dev,normal,Update network policy baseline,Closed,moderate,2026-12-14 18:00:00,2026-12-14 20:00:00,Storage Ops
-CHG004017,aro-prod-01,prod,standard,Deploy NVIDIA GPU operator update,Closed,high,2026-12-14 02:00:00,2026-12-14 04:00:00,Storage Ops
-CHG004013,ocp-prod-01,prod,normal,Update network policy baseline,Scheduled,moderate,2026-12-14 00:00:00,2026-12-14 02:00:00,Network Ops
-CHG004009,aro-test-01,test,normal,Deploy NVIDIA GPU operator update,Closed,moderate,2026-12-13 08:00:00,2026-12-13 10:00:00,Platform SRE
-CHG004008,aro-test-01,test,normal,Update network policy baseline,Implement,moderate,2026-12-13 05:00:00,2026-12-13 07:00:00,Storage Ops
-CHG004010,ocp-prod-01,prod,normal,Rotate ingress certificates,Implement,moderate,2026-12-13 03:00:00,2026-12-13 05:00:00,Network Ops
-CHG004021,tanzu-prod-01,prod,standard,Increase etcd disk IOPS tier,Implement,low,2026-12-12 13:00:00,2026-12-12 15:00:00,Security Ops
-CHG004014,ocp-prod-02,prod,normal,Helm release upgrade for shared monitoring stack,Scheduled,low,2026-12-12 03:00:00,2026-12-12 05:00:00,Storage Ops
-CHG004006,ocp-test-01,test,normal,Patch worker node OS image,Closed,high,2026-12-12 02:00:00,2026-12-12 04:00:00,Storage Ops
-CHG004011,ocp-prod-01,prod,normal,Upgrade OpenShift minor version,Implement,high,2026-12-11 16:00:00,2026-12-11 18:00:00,Network Ops
-CHG004019,aro-prod-01,prod,normal,Update image registry storage config,Scheduled,high,2026-12-11 16:00:00,2026-12-11 18:00:00,Platform SRE
-CHG004012,ocp-prod-01,prod,emergency,Roll out ArgoCD application set update,Scheduled,high,2026-12-11 09:00:00,2026-12-11 11:00:00,Storage Ops
-CHG004020,tanzu-prod-01,prod,emergency,Update image registry storage config,Scheduled,high,2026-12-11 07:00:00,2026-12-11 09:00:00,Platform SRE
-CHG004002,ocp-dev-01,dev,standard,Update network policy baseline,Scheduled,moderate,2026-12-11 06:00:00,2026-12-11 08:00:00,Platform SRE
-CHG004005,aro-dev-01,dev,emergency,Rotate ingress certificates,Closed,high,2026-12-11 04:00:00,2026-12-11 06:00:00,App Support
+CHG004033,aks-dev01,dev,normal,Rotate container registry pull credentials,Closed,moderate,2026-12-15 20:24:00,2026-12-15 20:54:00,Platform SRE
+CHG004032,eks-prod01,prod,normal,Roll out new EKS node AMI to node group ng-general,Closed,moderate,2026-12-15 20:06:00,2026-12-15 20:36:00,Platform SRE
+CHG004034,ocp-prod01,prod,normal,Roll out Argo CD ApplicationSet update,Closed,moderate,2026-12-15 19:18:00,2026-12-15 19:48:00,Platform SRE
+CHG004019,gke-test01,test,normal,Roll out Argo CD ApplicationSet update,Closed,low,2026-12-15 12:00:00,2026-12-15 14:00:00,Security Ops
+CHG004023,gke-prod01,prod,standard,Patch node image,Scheduled,moderate,2026-12-15 11:00:00,2026-12-15 13:00:00,Security Ops
+CHG004015,eks-prod01,prod,normal,Scale node pool,Closed,low,2026-12-15 06:00:00,2026-12-15 08:00:00,Network Ops
+CHG004002,aks-dev01,dev,emergency,Upgrade cluster Kubernetes version,Implement,high,2026-12-15 03:00:00,2026-12-15 05:00:00,Platform SRE
+CHG004004,aks-test01,test,normal,Patch node image,Closed,high,2026-12-15 01:00:00,2026-12-15 03:00:00,App Support
+CHG004027,ocp-test01,test,normal,Increase etcd disk IOPS tier,Scheduled,low,2026-12-15 00:00:00,2026-12-15 02:00:00,Storage Ops
+CHG004013,eks-test01,test,emergency,Upgrade cluster Kubernetes version,Closed,high,2026-12-14 23:00:00,2026-12-15 01:00:00,Security Ops
+CHG004008,aks-prod01,prod,emergency,Patch node image,Implement,high,2026-12-14 21:00:00,2026-12-14 23:00:00,Security Ops
+CHG004025,ocp-dev01,dev,standard,Rotate ingress certificates,Implement,high,2026-12-14 20:00:00,2026-12-14 22:00:00,Security Ops
+CHG004007,aks-prod01,prod,emergency,Upgrade cluster Kubernetes version,Closed,low,2026-12-14 00:00:00,2026-12-14 02:00:00,App Support
+CHG004005,aks-test01,test,normal,Update network policy baseline,Closed,high,2026-12-13 21:00:00,2026-12-13 23:00:00,Storage Ops
+CHG004028,ocp-test01,test,emergency,Increase etcd disk IOPS tier,Scheduled,high,2026-12-13 19:00:00,2026-12-13 21:00:00,Platform SRE
+CHG004003,aks-test01,test,normal,Scale node pool,Scheduled,high,2026-12-13 15:00:00,2026-12-13 17:00:00,Network Ops
+CHG004026,ocp-test01,test,normal,Increase etcd disk IOPS tier,Scheduled,low,2026-12-13 14:00:00,2026-12-13 16:00:00,Security Ops
+CHG004010,eks-dev01,dev,normal,Upgrade cluster Kubernetes version,Implement,low,2026-12-13 10:00:00,2026-12-13 12:00:00,Storage Ops
+CHG004020,gke-test01,test,standard,Update network policy baseline,Closed,moderate,2026-12-13 09:00:00,2026-12-13 11:00:00,Storage Ops
+CHG004029,ocp-prod01,prod,normal,Scale MachineSet,Implement,moderate,2026-12-13 08:00:00,2026-12-13 10:00:00,Platform SRE
+CHG004031,ocp-prod01,prod,standard,Scale MachineSet,Implement,low,2026-12-13 07:00:00,2026-12-13 09:00:00,App Support
+CHG004011,eks-dev01,dev,normal,Helm upgrade for shared monitoring stack,Implement,low,2026-12-13 06:00:00,2026-12-13 08:00:00,Security Ops
+CHG004024,ocp-dev01,dev,emergency,Upgrade OpenShift minor version,Closed,moderate,2026-12-13 00:00:00,2026-12-13 02:00:00,App Support
+CHG004012,eks-test01,test,normal,Upgrade cluster Kubernetes version,Scheduled,moderate,2026-12-12 17:00:00,2026-12-12 19:00:00,Platform SRE
+CHG004017,gke-dev01,dev,normal,Helm upgrade for shared monitoring stack,Closed,low,2026-12-12 17:00:00,2026-12-12 19:00:00,Security Ops
+CHG004009,eks-dev01,dev,normal,Patch node image,Closed,moderate,2026-12-12 11:00:00,2026-12-12 13:00:00,App Support
+CHG004014,eks-test01,test,standard,Upgrade cluster Kubernetes version,Implement,low,2026-12-12 10:00:00,2026-12-12 12:00:00,Platform SRE
+CHG004022,gke-prod01,prod,standard,Update network policy baseline,Implement,moderate,2026-12-12 08:00:00,2026-12-12 10:00:00,Security Ops
+CHG004006,aks-prod01,prod,emergency,Upgrade cluster Kubernetes version,Closed,low,2026-12-12 03:00:00,2026-12-12 05:00:00,Platform SRE
+CHG004030,ocp-prod01,prod,emergency,Upgrade OpenShift minor version,Closed,low,2026-12-11 23:00:00,2026-12-12 01:00:00,Platform SRE
+CHG004001,aks-dev01,dev,normal,Helm upgrade for shared monitoring stack,Scheduled,high,2026-12-11 14:00:00,2026-12-11 16:00:00,Network Ops
+CHG004016,eks-prod01,prod,normal,Helm upgrade for shared monitoring stack,Closed,moderate,2026-12-11 11:00:00,2026-12-11 13:00:00,Platform SRE
+CHG004021,gke-test01,test,normal,Scale node pool,Closed,moderate,2026-12-11 11:00:00,2026-12-11 13:00:00,App Support
+CHG004018,gke-dev01,dev,standard,Rotate ingress certificates,Closed,moderate,2026-12-11 00:00:00,2026-12-11 02:00:00,Platform SRE

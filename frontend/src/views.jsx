@@ -1,92 +1,69 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Bot, GitPullRequest, Loader2, Play, Server, Ticket } from 'lucide-react'
-import { Card, Collapse, EnvTag, Kpi, Meter, Pill, SEV, STATUS, timeAgo } from './ui.jsx'
+import { Bell, Cpu, Server, Ticket } from 'lucide-react'
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Badge, Card, CardAction, Marker, Sev, SEV, STATUS, timeAgo } from './ui.jsx'
 
-/* ---------- Overview pieces ---------- */
+/* ---------- KPI cards (Adminator kpi-card) ---------- */
 
-export function KpiRow({ k }) {
+function Kpi({ tone, icon: Icon, label, value, unit, pill, pillKind, compare, onClick }) {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-      <Kpi label="Clusters" value={k.clusters} sub={`${k.healthy} healthy · ${k.degraded} degraded · ${k.critical} critical`} />
-      <Kpi label="Critical clusters" value={k.critical} tone={k.critical ? 'var(--color-crit)' : undefined} sub="At least one critical alert" />
-      <Kpi label="Firing alerts" value={k.firing_alerts} sub={`${k.critical_alerts} critical`} />
-      <Kpi label="Open incidents" value={k.open_incidents} sub={`${k.p1_p2_incidents} at P1 or P2`} tone={k.p1_p2_incidents ? 'var(--color-serious)' : undefined} />
-      <Kpi label="Nodes not ready" value={k.nodes_not_ready} tone={k.nodes_not_ready ? 'var(--color-warn)' : undefined} sub="Across selected clusters" />
-    </div>
-  )
-}
-
-export function ClusterGrid({ clusters, onPick }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {clusters.map((c) => {
-        const st = STATUS[c.status]
-        return (
-          <button key={c.cluster_id} onClick={() => onPick(c.cluster_id)}
-            className="group flex flex-col justify-start rounded-xl border border-line bg-surface p-4 text-left transition hover:border-white/20 hover:bg-surface-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2"><Server size={15} className="shrink-0 text-ink-3" /><span className="truncate font-mono text-[13px] font-medium">{c.cluster_id}</span></div>
-                <div className="mt-1 text-xs text-ink-3">{c.platform} · {c.version}</div>
-              </div>
-              <EnvTag env={c.environment} />
-            </div>
-            <div className="mt-3"><Pill meta={st} /></div>
-            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-              <Meter label="CPU" value={c.cpu_util_pct} />
-              <Meter label="Memory" value={c.mem_util_pct} />
-            </div>
-            <div className="num mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-              <span>{c.node_count - c.nodes_not_ready}/{c.node_count} nodes ready</span>
-              <span>{c.critical_alerts} crit · {c.warning_alerts} warn</span>
-              {c.degraded_operators > 0 && <span className="text-warn">{c.degraded_operators} operator degraded</span>}
-            </div>
-            <div className="num mt-2 text-[11px] text-ink-3">API p99 {Math.round(c.api_latency_p99_ms)}ms · etcd commit p99 {c.etcd_commit_p99_ms}ms</div>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-const TIP = { background: '#1c212a', border: '1px solid #262c37', borderRadius: 8, fontSize: 12, color: '#efefef' }
-
-export function AlertTimeline({ data }) {
-  const legend = ['critical', 'warning', 'info']
-  return (
-    <Card title="Alerts fired, last 12 hours"
-      right={<div className="flex gap-3 text-xs text-ink-2">{legend.map((s) => (
-        <span key={s} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: SEV[s].color }} />{SEV[s].label}</span>))}</div>}>
-      <div className="h-56">
-        <ResponsiveContainer>
-          <BarChart data={data} margin={{ top: 4, right: 0, left: -24, bottom: 0 }} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke="#262c37" strokeDasharray="3 3" />
-            <XAxis dataKey="hour" tick={{ fill: '#6b7280', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: '#6b7280', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={TIP} itemStyle={{ color: '#efefef' }} />
-            <Bar dataKey="info" name="Info" stackId="a" fill="#338ced" stroke="#161a21" strokeWidth={2} />
-            <Bar dataKey="warning" name="Warning" stackId="a" fill="#fbb315" stroke="#161a21" strokeWidth={2} />
-            <Bar dataKey="critical" name="Critical" stackId="a" fill="#dc3c3d" stroke="#161a21" strokeWidth={2} radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+    <article className={`kpi-card c-${tone}`} onClick={onClick} role="button" tabIndex={0}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()} style={{ cursor: 'pointer' }}>
+      <div className="kpi-top">
+        <div className="kpi-identity">
+          <div className={`kpi-icon ${tone}`}><Icon size={18} /></div>
+          <div className="kpi-label">{label}</div>
+        </div>
+        <span className={`kpi-pill ${pillKind}`}>{pill}</span>
       </div>
-    </Card>
+      <div className="kpi-value">{value}{unit && <sup>{unit}</sup>}</div>
+      <div className="kpi-compare">{compare}</div>
+    </article>
   )
 }
 
-export function ComponentBars({ data }) {
-  const rows = Object.entries(data).slice(0, 7)
-  const max = Math.max(1, ...rows.map(([, v]) => v))
+export function KpiGrid({ k, onNav }) {
   return (
-    <Card title="Firing alerts by component">
-      <div className="space-y-3">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center gap-3 text-xs">
-            <span className="w-24 shrink-0 capitalize text-ink-2">{k.replace('-', ' ')}</span>
-            <div className="h-2 flex-1 rounded-full bg-white/5"><div className="h-2 rounded-full bg-accent" style={{ width: `${(v / max) * 100}%` }} /></div>
-            <span className="num w-6 text-right text-ink">{v}</span>
-          </div>
-        ))}
+    <section className="kpi-grid col-12" aria-label="Key metrics">
+      <Kpi tone="danger" icon={Server} label="Critical clusters" value={k.critical} unit={`/${k.clusters}`}
+        pill={k.critical ? 'attention' : 'healthy'} pillKind={k.critical ? 'down' : 'up'}
+        compare={<>Degraded <strong>{k.degraded}</strong> · Healthy <strong>{k.healthy}</strong></>} onClick={() => onNav('alerts')} />
+      <Kpi tone="primary" icon={Bell} label="Firing alerts" value={k.firing_alerts}
+        pill={`${k.critical_alerts} critical`} pillKind={k.critical_alerts ? 'down' : 'up'}
+        compare={<>Warning or info <strong>{k.firing_alerts - k.critical_alerts}</strong></>} onClick={() => onNav('alerts')} />
+      <Kpi tone="purple" icon={Ticket} label="Open incidents" value={k.open_incidents}
+        pill={`${k.p1_p2_incidents} P1/P2`} pillKind={k.p1_p2_incidents ? 'down' : 'flat'}
+        compare={<>P3 or lower <strong>{k.open_incidents - k.p1_p2_incidents}</strong></>} onClick={() => onNav('incidents')} />
+      <Kpi tone="success" icon={Cpu} label="Nodes not ready" value={k.nodes_not_ready}
+        pill={k.nodes_not_ready ? 'check' : 'all ready'} pillKind={k.nodes_not_ready ? 'info' : 'up'}
+        compare={<>Clusters checked <strong>{k.clusters}</strong></>} onClick={() => onNav('alerts')} />
+    </section>
+  )
+}
+
+/* ---------- Clusters (Adminator sv-regions) ---------- */
+
+const ORDER = { critical: 0, degraded: 1, healthy: 2 }
+
+export function Clusters({ clusters, onPick, onAll }) {
+  const rows = [...clusters].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.critical_alerts - a.critical_alerts || a.cluster_id.localeCompare(b.cluster_id))
+  const total = Math.max(1, rows.reduce((n, c) => n + c.critical_alerts + c.warning_alerts, 0))
+  return (
+    <Card eyebrow="Environments" title="Clusters" caption={`${rows.length} clusters · bars show each cluster's share of critical and warning alerts`}
+      action={<CardAction onClick={onAll}>View alerts</CardAction>}>
+      <div className="sv-regions">
+        {rows.map((c) => {
+          const n = c.critical_alerts + c.warning_alerts
+          const pct = (n / total) * 100
+          const st = STATUS[c.status]
+          return (
+            <a key={c.cluster_id} className="sv-region" href={`#alerts/${c.cluster_id}`} onClick={(e) => { e.preventDefault(); onPick(c.cluster_id) }}>
+              <div className="sv-region-head"><Marker color={st.color} />{c.cluster_id} <span className="cell-sub" style={{ marginLeft: 'auto' }}>{c.environment.toUpperCase()}</span></div>
+              <div className="sv-region-value">{n}<span className="pct">{pct.toFixed(1)}%</span></div>
+              <div className="sv-region-bar" aria-hidden="true"><div className="sv-region-bar-fill" style={{ width: `${Math.max(pct, n ? 2 : 0)}%`, background: st.color }} /></div>
+              <div className="cell-sub">{st.label} · {c.node_count - c.nodes_not_ready}/{c.node_count} nodes ready</div>
+            </a>
+          )
+        })}
       </div>
     </Card>
   )
@@ -94,108 +71,112 @@ export function ComponentBars({ data }) {
 
 /* ---------- Triage ---------- */
 
-export function Finding({ f, asOf, compact }) {
+function Finding({ f, asOf, full }) {
   const sev = SEV[f.severity]
   return (
-    <article className="rounded-xl border border-line bg-surface-2/50 p-4" style={{ borderLeft: `3px solid ${sev.color}` }}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill meta={sev} />
-        <EnvTag env={f.environment} />
-        <span className="font-mono text-xs text-ink-2">{f.cluster_id}</span>
-        <span className="ml-auto text-xs text-ink-3">Confidence: <span className="text-ink-2">{f.confidence}</span></span>
-      </div>
-      <h3 className="mt-2.5 text-[15px] font-semibold leading-snug">{f.title}</h3>
-      <p className="mt-1 text-sm text-ink-2">{f.impact}</p>
-      {!compact && (
-        <>
-          <div className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-ink-3">Likely cause</div>
-          <p className="mt-1 text-sm text-ink">{f.likely_cause}</p>
-          <div className="mt-3"><Collapse label={`Suggested next steps (${f.steps.length})`}>
-            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-2">{f.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-          </Collapse></div>
-        </>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-ink-3">First fired {timeAgo(f.first_fired, asOf)}</span>
-        <span className="text-ink-3">·</span>
-        <span className="text-ink-2">{f.alert_ids.length} alerts</span>
-        {f.incident_numbers.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px]"><Ticket size={11} />{n}</span>)}
-        {f.related_changes.map((c) => <span key={c.change_id} title={c.short_description} className="inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-warn"><GitPullRequest size={11} />{c.change_id}</span>)}
+    <article className="finding">
+      <Marker color={sev.color} />
+      <div>
+        <div className="finding-title">{f.title}<Badge kind={sev.badge}>{sev.label}</Badge></div>
+        <div className="finding-meta">{f.cluster_id} · {f.environment} · first fired {timeAgo(f.first_fired, asOf)} · {f.alert_ids.length} alerts · {f.confidence} confidence</div>
+        <p className="finding-impact">{f.impact}</p>
+        {full && (
+          <>
+            <div className="finding-block"><span className="eyebrow">Likely cause</span><p>{f.likely_cause}</p></div>
+            <div className="finding-block"><span className="eyebrow">Next steps</span><ol>{f.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></div>
+          </>
+        )}
+        {(f.incident_numbers.length > 0 || (full && f.related_changes.length > 0)) && (
+          <div className="finding-refs">
+            {f.incident_numbers.map((n) => <Badge key={n} kind="purple">{n}</Badge>)}
+            {full && f.related_changes.map((c) => <Badge key={c.change_id} kind="warning" title={c.short_description}>{c.change_id}</Badge>)}
+          </div>
+        )}
       </div>
     </article>
   )
 }
 
-export function TriagePanel({ triage, loading, onRun, limit }) {
+export function Triage({ triage, limit, onMore }) {
   const list = limit ? triage?.findings.slice(0, limit) : triage?.findings
+  const engine = triage?.engine === 'claude' ? 'Analysis by Claude' : 'Rules-based analysis'
   return (
-    <Card title="Triage agent"
-      right={<div className="flex items-center gap-2">
-        {triage && <span className="inline-flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[11px] text-ink-2"><Bot size={12} />{triage.engine === 'claude' ? 'Claude' : 'Rules fallback'}</span>}
-        <button onClick={onRun} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-60">
-          {loading ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}Run triage
-        </button>
-      </div>}>
-      {triage && <p className="mb-4 text-sm text-ink-2">{triage.summary} <span className="text-ink-3">Read-only. {triage.alerts_considered} firing alerts considered.</span></p>}
-      <div className="space-y-3">
-        {list?.map((f) => <Finding key={f.id} f={f} asOf={triage.as_of} compact={!!limit} />)}
-        {triage && !list?.length && <p className="text-sm text-ink-3">Nothing needs attention.</p>}
+    <Card eyebrow="Agent" title="Needs attention"
+      caption={triage ? `${triage.findings.length} findings · ${engine} · read-only` : undefined}
+      action={limit && triage?.findings.length > limit ? <CardAction onClick={onMore}>All findings</CardAction> : null}>
+      <div className="findings">
+        {list?.map((f) => <Finding key={f.id} f={f} asOf={triage.as_of} full={!limit} />)}
+        {triage && !list?.length && <p className="empty-note">Nothing needs attention.</p>}
       </div>
     </Card>
   )
 }
 
-/* ---------- Tables ---------- */
+/* ---------- Alerts and incidents ---------- */
 
-const th = 'px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-3'
-const td = 'px-3 py-2.5 text-sm'
+export function ActivityChart({ data }) {
+  const tick = { fill: 'var(--t-light)', fontSize: 11 }
+  return (
+    <Card eyebrow="Activity" title="Last 12 hours" caption="Alerts fired per hour, by severity"
+      action={<div className="sev" style={{ gap: 14, fontSize: 12, color: 'var(--t-muted)' }}>{['critical', 'warning', 'info'].map((s) => <Sev key={s} meta={SEV[s]} />)}</div>}>
+      <div className="chart-box">
+        <ResponsiveContainer>
+          <BarChart data={data} margin={{ top: 4, right: 0, left: -28, bottom: 0 }} barCategoryGap="30%">
+            <XAxis dataKey="hour" tick={tick} axisLine={false} tickLine={false} interval={1} />
+            <YAxis allowDecimals={false} tickCount={4} tick={tick} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+            <Tooltip cursor={{ fill: 'var(--bg-hover)' }} contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--t-base)', boxShadow: 'var(--shadow-lg)' }} />
+            <Bar dataKey="info" name="Info" stackId="a" fill="var(--t-light)" stroke="var(--bg-card)" strokeWidth={2} />
+            <Bar dataKey="warning" name="Warning" stackId="a" fill="var(--warning)" stroke="var(--bg-card)" strokeWidth={2} />
+            <Bar dataKey="critical" name="Critical" stackId="a" fill="var(--danger)" stroke="var(--bg-card)" strokeWidth={2} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  )
+}
 
 export function AlertsTable({ rows, asOf }) {
   return (
-    <Card>
-      <div className="-mx-2 overflow-x-auto">
-        <table className="w-full min-w-[760px]">
-          <thead><tr className="border-b border-line"><th className={th}>Severity</th><th className={th}>Alert</th><th className={th}>Cluster</th><th className={th}>Namespace</th><th className={th}>Summary</th><th className={th}>Fired</th></tr></thead>
+    <Card eyebrow="Monitoring" title="Firing alerts" caption={`${rows.length} alerts, newest first`}>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="table">
+          <thead><tr><th scope="col">Severity</th><th scope="col">Alert</th><th scope="col">Cluster</th><th scope="col">Namespace</th><th scope="col" style={{ textAlign: 'end' }}>Fired</th></tr></thead>
           <tbody>{rows.map((a) => (
-            <tr key={a.alert_id} className="border-b border-line/60 last:border-0 hover:bg-white/[0.02]">
-              <td className={td}><Pill meta={SEV[a.severity]} /></td>
-              <td className={`${td} font-medium`}>{a.alertname}</td>
-              <td className={`${td} font-mono text-xs text-ink-2`}>{a.cluster_id}</td>
-              <td className={`${td} font-mono text-xs text-ink-2`}>{a.namespace}</td>
-              <td className={`${td} max-w-sm text-ink-2`}>{a.summary}</td>
-              <td className={`${td} num whitespace-nowrap text-ink-3`}>{timeAgo(a.fired_at, asOf)}</td>
+            <tr key={a.alert_id}>
+              <td><Sev meta={SEV[a.severity]} /></td>
+              <td className="cell-name">{a.alertname}<div className="cell-sub">{a.summary}</div></td>
+              <td className="cell-mono" style={{ whiteSpace: 'nowrap' }}>{a.cluster_id}</td>
+              <td className="cell-mono">{a.namespace}</td>
+              <td className="cell-date" style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>{timeAgo(a.fired_at, asOf)}</td>
             </tr>))}
           </tbody>
         </table>
-        {!rows.length && <p className="p-4 text-sm text-ink-3">No alerts match.</p>}
+        {!rows.length && <p className="empty-note">No alerts match.</p>}
       </div>
     </Card>
   )
 }
 
-const PRI = { 1: ['P1', 'var(--color-crit)'], 2: ['P2', 'var(--color-serious)'], 3: ['P3', 'var(--color-warn)'], 4: ['P4', 'var(--color-info)'] }
+const PRI = { 1: 'danger', 2: 'danger', 3: 'warning', 4: 'info' }
 
 export function IncidentsTable({ rows, asOf }) {
   return (
-    <Card>
-      <div className="-mx-2 overflow-x-auto">
-        <table className="w-full min-w-[760px]">
-          <thead><tr className="border-b border-line"><th className={th}>Number</th><th className={th}>Priority</th><th className={th}>State</th><th className={th}>Description</th><th className={th}>Cluster</th><th className={th}>Assigned</th><th className={th}>Opened</th></tr></thead>
-          <tbody>{rows.map((i) => {
-            const [p, c] = PRI[i.priority] || ['P?', '#999']
-            return (
-              <tr key={i.incident_number} className="border-b border-line/60 last:border-0 hover:bg-white/[0.02]">
-                <td className={`${td} font-mono text-xs`}>{i.incident_number}</td>
-                <td className={td}><span className="rounded px-1.5 py-0.5 text-xs font-bold" style={{ color: c, background: `color-mix(in srgb, ${c} 15%, transparent)` }}>{p}</span></td>
-                <td className={`${td} text-ink-2`}>{i.state}</td>
-                <td className={`${td} max-w-sm`}>{i.short_description}</td>
-                <td className={`${td} font-mono text-xs text-ink-2`}>{i.cluster_id}</td>
-                <td className={`${td} text-ink-2`}>{i.assignment_group || <span className="text-ink-3">Unassigned</span>}</td>
-                <td className={`${td} num whitespace-nowrap text-ink-3`}>{timeAgo(i.opened_at, asOf)}</td>
-              </tr>)
-          })}</tbody>
+    <Card eyebrow="ServiceNow data" title="Open incidents" caption={`${rows.length} open, highest priority first`}>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="table">
+          <thead><tr><th scope="col">Number</th><th scope="col">Priority</th><th scope="col">Description</th><th scope="col">State</th><th scope="col">Assigned</th><th scope="col" style={{ textAlign: 'end' }}>Opened</th></tr></thead>
+          <tbody>{rows.map((i) => (
+            <tr key={i.incident_number}>
+              <td className="cell-mono">{i.incident_number}</td>
+              <td><Badge kind={PRI[i.priority] || 'info'}>P{i.priority}</Badge></td>
+              <td className="cell-name">{i.short_description}<div className="cell-sub cell-mono">{i.cluster_id}</div></td>
+              <td>{i.state}</td>
+              <td>{i.assignment_group || <span className="cell-sub">Unassigned</span>}</td>
+              <td className="cell-date" style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>{timeAgo(i.opened_at, asOf)}</td>
+            </tr>))}
+          </tbody>
         </table>
-        {!rows.length && <p className="p-4 text-sm text-ink-3">No open incidents.</p>}
+        {!rows.length && <p className="empty-note">No open incidents.</p>}
       </div>
     </Card>
   )

@@ -1,0 +1,36 @@
+/* OpsPilot additions. Everything else comes from the vendored Adminator styles
+   and uses its tokens, so light and dark mode both work. */
+
+.brand-logo.opspilot { background: transparent; box-shadow: none; padding: 0; }
+.brand-logo.opspilot img { width: 100%; height: 100%; display: block; }
+
+.env-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); }
+.env-switch button { border: 0; background: transparent; color: var(--t-muted); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+.env-switch button:hover { color: var(--t-base); }
+.env-switch button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+.filter-chip { border: 0; cursor: pointer; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+
+/* Triage findings list */
+.findings { display: flex; flex-direction: column; }
+.finding { display: grid; grid-template-columns: 10px 1fr; gap: 14px; padding: 16px 0; border-top: 1px solid var(--border-soft); }
+.finding:first-child { border-top: 0; padding-top: 4px; }
+.finding > .marker { align-self: start; width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; }
+.finding-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 600; color: var(--t-base); font-size: 15px; }
+.finding-meta { margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t-light); }
+.finding-impact { margin-top: 8px; font-size: 14px; color: var(--t-muted); }
+.finding-block { margin-top: 14px; }
+.finding-block p, .finding-block ol { margin: 4px 0 0; font-size: 14px; color: var(--t-base); }
+.finding-block ol { padding-left: 20px; color: var(--t-muted); }
+.finding-block li + li { margin-top: 3px; }
+.finding-refs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+.cell-mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.cell-sub { margin-top: 2px; font-size: 12px; color: var(--t-light); }
+.sev { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.chart-box { height: 190px; margin-top: 4px; }
+.empty-note { color: var(--t-light); font-size: 14px; padding: 8px 0; }
+.error-note { margin-bottom: 18px; padding: 12px 16px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-size: 14px; }
+.hero-sub .crit { color: var(--danger); font-weight: 600; }
+.sev > .marker { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.finding-block ol { list-style: decimal; }

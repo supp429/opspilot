@@ -1,7 +1,8 @@
-"""Generate realistic sample CSVs for dev / test / prod.
+"""Generate realistic sample CSVs for a multi-cloud Kubernetes estate.
 
-Files written to data/: clusters.csv, nodes.csv, alerts.csv, incidents.csv, changes.csv
-Replace these with real exports later; keep the column names (see backend/app/schema.py).
+Platforms: Azure AKS, Amazon EKS, Google GKE and Red Hat OpenShift, each with dev01, test01 and prod01.
+Files written to data/: clusters.csv, nodes.csv, alerts.csv, incidents.csv, changes.csv, as_of.txt
+All names are invented. Replace these files with real exports later and keep the column names.
 """
 import csv
 import random
@@ -12,58 +13,95 @@ random.seed(42)
 OUT = Path(__file__).parent
 NOW = datetime(2026, 12, 15, 22, 0, 0)
 
-CLUSTERS = [
-    # id, env, platform, version, region, nodes, gpu_nodes
-    ("ocp-dev-01", "dev", "OpenShift on-prem", "4.16.12", "chi-dc1", 8, 0),
-    ("aro-dev-01", "dev", "ARO", "4.15.30", "centralus", 6, 0),
-    ("ocp-test-01", "test", "OpenShift on-prem", "4.16.12", "chi-dc1", 12, 2),
-    ("aro-test-01", "test", "ARO", "4.15.30", "centralus", 8, 0),
-    ("ocp-prod-01", "prod", "OpenShift on-prem", "4.16.10", "chi-dc1", 24, 4),
-    ("ocp-prod-02", "prod", "OpenShift on-prem", "4.16.10", "chi-dc2", 24, 4),
-    ("aro-prod-01", "prod", "ARO", "4.15.28", "centralus", 16, 0),
-    ("tanzu-prod-01", "prod", "VMware Tanzu", "1.28.9", "chi-dc1", 10, 0),
-]
+PLATFORMS = {
+    # prefix: (platform label, version by env, region, control plane managed by provider?)
+    "aks": ("Azure AKS", {"dev": "1.31.3", "test": "1.31.3", "prod": "1.30.7"}, "eastus2", True),
+    "eks": ("Amazon EKS", {"dev": "1.31", "test": "1.31", "prod": "1.30"}, "us-east-1", True),
+    "gke": ("Google GKE", {"dev": "1.31.4-gke.1", "test": "1.31.4-gke.1", "prod": "1.30.8-gke.2"}, "us-central1", True),
+    "ocp": ("OpenShift", {"dev": "4.17.6", "test": "4.17.6", "prod": "4.16.24"}, "dc1", False),
+}
+SIZE = {"dev": (6, 0), "test": (10, 2), "prod": (20, 4)}  # nodes, gpu nodes per cluster
 
-ALERT_CATALOG = [
-    # name, severity, component, namespace, summary, weight
-    ("KubeNodeNotReady", "critical", "node", "kube-system", "Node has been NotReady for more than 5 minutes", 3),
-    ("KubePodCrashLooping", "warning", "workload", "payments", "Pod is restarting repeatedly (CrashLoopBackOff)", 8),
-    ("KubeletDown", "critical", "node", "kube-system", "Kubelet target disappeared from Prometheus", 1),
-    ("EtcdHighCommitDurations", "warning", "control-plane", "openshift-etcd", "etcd disk commit latency above 100ms", 3),
-    ("EtcdMembersDown", "critical", "control-plane", "openshift-etcd", "etcd cluster has fewer healthy members than expected", 1),
-    ("KubeAPIErrorBudgetBurn", "critical", "control-plane", "openshift-kube-apiserver", "API server error budget burning fast", 2),
-    ("NodeFilesystemSpaceFillingUp", "warning", "node", "openshift-monitoring", "Filesystem predicted to fill within 24h", 6),
-    ("NodeMemoryHighUtilization", "warning", "node", "openshift-monitoring", "Node memory above 90% for 15 minutes", 6),
-    ("KubePersistentVolumeFillingUp", "warning", "storage", "claims", "PVC usage above 85%", 5),
-    ("KubeDeploymentReplicasMismatch", "warning", "workload", "claims", "Deployment has not matched expected replicas", 6),
-    ("ImagePullBackOff", "warning", "workload", "member-portal", "Pods cannot pull image from registry", 5),
-    ("ClusterOperatorDegraded", "critical", "operator", "openshift-cluster-version", "A cluster operator is reporting Degraded", 2),
-    ("ClusterOperatorDown", "critical", "operator", "openshift-cluster-version", "A cluster operator is unavailable", 1),
-    ("CertificateExpiringSoon", "warning", "security", "openshift-ingress", "Certificate expires within 14 days", 4),
-    ("IngressControllerDegraded", "critical", "network", "openshift-ingress", "Ingress controller has unavailable replicas", 2),
-    ("GPUNodeXidError", "critical", "gpu", "nvidia-gpu-operator", "NVIDIA XID error reported by GPU driver", 2),
-    ("GPUUtilizationLow", "info", "gpu", "redhat-ods-applications", "Allocated GPU idle for over 2 hours", 3),
-    ("RayClusterPodPending", "warning", "gpu", "ray-system", "Ray worker pods pending, insufficient GPUs", 3),
-    ("ArgoCDAppOutOfSync", "info", "gitops", "openshift-gitops", "Application has been OutOfSync for over 30 minutes", 7),
-    ("ArgoCDAppHealthDegraded", "warning", "gitops", "openshift-gitops", "Application health is Degraded", 4),
-    ("PrometheusRuleFailures", "info", "monitoring", "openshift-monitoring", "Rule evaluations are failing", 2),
-    ("CPUThrottlingHigh", "info", "workload", "provider-search", "Container CPU throttled above 25%", 6),
-]
-APPS = ["payments", "claims", "member-portal", "provider-search", "eligibility", "data-science", "ray-system"]
+# How many clusters each platform has per environment. Extra clusters get the next number:
+# aks-prod01, aks-prod02, aks-prod03 ... Override per platform with PLATFORM_COUNTS, or from the
+# command line: python generate_sample_data.py --prod 3 --test 2
+CLUSTER_COUNTS = {"dev": 1, "test": 1, "prod": 1}
+PLATFORM_COUNTS = {}  # e.g. {"eks": {"prod": 3}}
+
+
+def cluster_name(prefix, env, number):
+    return f"{prefix}-{env}{number:02d}"
+
+
+def build_clusters(counts=None, platform_counts=None):
+    counts = {**CLUSTER_COUNTS, **(counts or {})}
+    platform_counts = platform_counts or PLATFORM_COUNTS
+    out = []
+    for prefix, (plat, versions, region, _managed) in PLATFORMS.items():
+        for env in ("dev", "test", "prod"):
+            n, gpu = SIZE[env]
+            for number in range(1, platform_counts.get(prefix, {}).get(env, counts[env]) + 1):
+                out.append((cluster_name(prefix, env, number), env, plat, versions[env], region, n, gpu))
+    return out
+
+
+CLUSTERS = build_clusters()
+
+# System namespaces differ by platform.
+SYS_NS = {
+    "monitoring": {"ocp": "openshift-monitoring", "*": "monitoring"},
+    "etcd": {"ocp": "openshift-etcd", "*": "kube-system"},
+    "apiserver": {"ocp": "openshift-kube-apiserver", "*": "kube-system"},
+    "ingress": {"ocp": "openshift-ingress", "*": "ingress-nginx"},
+    "gitops": {"ocp": "openshift-gitops", "*": "argocd"},
+    "gpu": {"ocp": "nvidia-gpu-operator", "*": "gpu-operator"},
+    "registry": {"ocp": "openshift-image-registry", "*": "kube-system"},
+    "kube": {"ocp": "kube-system", "*": "kube-system"},
+}
+
+
+def sys_ns(key, cluster_id):
+    m = SYS_NS[key]
+    return m.get(cluster_id.split("-")[0], m["*"])
+
+
+ALERT_CATALOG = {
+    # name: (severity, component, namespace key or None for app namespace, summary, weight)
+    "KubeNodeNotReady": ("critical", "node", "kube", "Node has been NotReady for more than 5 minutes", 3),
+    "KubePodCrashLooping": ("warning", "workload", None, "Pod is restarting repeatedly (CrashLoopBackOff)", 8),
+    "EtcdHighCommitDurations": ("warning", "control-plane", "etcd", "etcd disk commit latency above 100ms", 3),
+    "KubeAPIErrorBudgetBurn": ("critical", "control-plane", "apiserver", "API server error budget burning fast", 2),
+    "NodeFilesystemSpaceFillingUp": ("warning", "node", "monitoring", "Filesystem predicted to fill within 24h", 6),
+    "NodeMemoryHighUtilization": ("warning", "node", "monitoring", "Node memory above 90% for 15 minutes", 6),
+    "KubePersistentVolumeFillingUp": ("warning", "storage", None, "PVC usage above 85%", 5),
+    "KubeDeploymentReplicasMismatch": ("warning", "workload", None, "Deployment has not matched expected replicas", 6),
+    "ImagePullBackOff": ("warning", "workload", None, "Pods cannot pull image from registry", 5),
+    "ClusterOperatorDegraded": ("critical", "operator", "kube", "A cluster operator is reporting Degraded", 2),
+    "CertificateExpiringSoon": ("warning", "security", "ingress", "Certificate expires within 14 days", 4),
+    "GPUNodeXidError": ("critical", "gpu", "gpu", "NVIDIA XID error reported by GPU driver", 2),
+    "GPUUtilizationLow": ("info", "gpu", None, "Allocated GPU idle for over 2 hours", 3),
+    "RayClusterPodPending": ("warning", "gpu", None, "Ray worker pods pending, insufficient GPUs", 3),
+    "ArgoCDAppOutOfSync": ("info", "gitops", "gitops", "Application has been OutOfSync for over 30 minutes", 7),
+    "ArgoCDAppHealthDegraded": ("warning", "gitops", "gitops", "Application health is Degraded", 4),
+    "PrometheusRuleFailures": ("info", "monitoring", "monitoring", "Rule evaluations are failing", 2),
+    "CPUThrottlingHigh": ("info", "workload", None, "Container CPU throttled above 25%", 6),
+}
+APPS = ["payments", "catalog", "checkout", "search", "orders", "inventory", "notifications"]
+GPU_APPS = ["ml-training", "ray-system"]
 OWNERS = ["Platform SRE", "Platform SRE", "Network Ops", "Storage Ops", "App Support", "Security Ops"]
 
 # Only low-signal alerts appear as random background noise; real problems come from the stories below.
-BACKGROUND = {"KubePodCrashLooping", "NodeFilesystemSpaceFillingUp", "NodeMemoryHighUtilization", "KubePersistentVolumeFillingUp",
+BACKGROUND = ["KubePodCrashLooping", "NodeFilesystemSpaceFillingUp", "NodeMemoryHighUtilization", "KubePersistentVolumeFillingUp",
               "KubeDeploymentReplicasMismatch", "CertificateExpiringSoon", "GPUUtilizationLow", "ArgoCDAppOutOfSync",
-              "ArgoCDAppHealthDegraded", "PrometheusRuleFailures", "CPUThrottlingHigh"}
+              "ArgoCDAppHealthDegraded", "PrometheusRuleFailures", "CPUThrottlingHigh"]
 
-# Per-cluster "story" injected so the triage agent has something real to find.
+# Per-cluster "story" so the triage agent has something real to find.
 STORIES = {
-    "ocp-prod-01": "etcd_disk",      # etcd latency + API burn + several workload alerts
-    "aro-prod-01": "node_pool",      # nodes NotReady + replicas mismatch
-    "ocp-test-01": "gpu_issue",      # GPU XID + Ray pending
-    "ocp-dev-01": "registry",        # ImagePullBackOff storm after change
-    "ocp-prod-02": "single_node",    # one worker NotReady, incident on hold
+    "ocp-prod01": "etcd_disk",    # etcd latency + API burn + workload fallout (self-managed control plane)
+    "eks-prod01": "node_pool",    # worker nodes NotReady after a node image rollout
+    "gke-test01": "gpu_issue",    # GPU XID + Ray workers pending
+    "aks-dev01": "registry",      # ImagePullBackOff across namespaces after a registry credential change
+    "aks-prod01": "single_node",  # one worker NotReady, incident on hold
 }
 
 
@@ -75,14 +113,15 @@ def gen_clusters_nodes():
     clusters, nodes = [], []
     for cid, env, plat, ver, region, n, gpu in CLUSTERS:
         story = STORIES.get(cid)
-        not_ready = 2 if story == "node_pool" else (1 if cid == "ocp-prod-02" else 0)
-        degraded_ops = {"etcd_disk": 1, "node_pool": 0, "gpu_issue": 1, "registry": 1}.get(story, 0)
+        is_ocp = cid.startswith("ocp")
+        not_ready = {"node_pool": 2, "single_node": 1}.get(story, 0)
+        degraded_ops = {"etcd_disk": 1, "gpu_issue": 1}.get(story, 0) if is_ocp or story == "gpu_issue" else 0
         clusters.append({
             "cluster_id": cid, "environment": env, "platform": plat, "version": ver,
             "region": region, "node_count": n, "gpu_node_count": gpu,
             "nodes_not_ready": not_ready, "degraded_operators": degraded_ops,
             "api_latency_p99_ms": round(random.uniform(180, 260) + (420 if story == "etcd_disk" else 0), 0),
-            "etcd_commit_p99_ms": round(random.uniform(6, 14) + (118 if story == "etcd_disk" else 0), 1),
+            "etcd_commit_p99_ms": round(random.uniform(6, 14) + (118 if story == "etcd_disk" else 0), 1) if is_ocp else "",
             "cpu_util_pct": round(random.uniform(38, 66) + (14 if env == "prod" else 0), 1),
             "mem_util_pct": round(random.uniform(48, 74) + (8 if env == "prod" else 0), 1),
             "pods_running": n * random.randint(38, 62),
@@ -90,11 +129,12 @@ def gen_clusters_nodes():
         })
         down = 0
         for i in range(1, n + 1):
-            role = "master" if i <= 3 else ("gpu" if i > n - gpu else "worker")
+            if is_ocp and i <= 3:
+                role = "master"
+            else:
+                role = "gpu" if i > n - gpu else "worker"
             status = "Ready"
-            if story == "node_pool" and role == "worker" and down < 2 and i > 5:
-                status, down = "NotReady", down + 1
-            if cid == "ocp-prod-02" and role == "worker" and down < 1 and i == 7:
+            if story in ("node_pool", "single_node") and role == "worker" and down < not_ready and i > 5:
                 status, down = "NotReady", down + 1
             nodes.append({
                 "cluster_id": cid, "node_name": f"{cid}-{role}-{i:02d}", "role": role, "status": status,
@@ -106,79 +146,84 @@ def gen_clusters_nodes():
     return clusters, nodes
 
 
-def make_alert(cid, env, spec, t, ns=None, labels_extra=""):
-    name, sev, comp, default_ns, summary, _ = spec
+def make_alert(cid, env, name, t, ns=None, labels_extra="", always_firing=False):
+    sev, comp, ns_key, summary, _ = ALERT_CATALOG[name]
+    if ns is None:
+        ns = sys_ns(ns_key, cid) if ns_key else random.choice(GPU_APPS if comp == "gpu" else APPS)
     return {
         "alert_id": f"ALR-{random.randint(100000, 999999)}", "cluster_id": cid, "environment": env,
-        "alertname": name, "severity": sev, "component": comp,
-        "namespace": ns or default_ns, "summary": summary + (f" ({labels_extra})" if labels_extra else ""),
-        "fired_at": ts(t), "status": "firing" if random.random() < 0.9 else "acknowledged",
+        "alertname": name, "severity": sev, "component": comp, "namespace": ns,
+        "summary": summary + (f" ({labels_extra})" if labels_extra else ""),
+        "fired_at": ts(t), "status": "firing" if always_firing or random.random() < 0.9 else "acknowledged",
     }
 
 
+def story_alert(*args, **kwargs):
+    """Alerts that make up a story always fire, so the agent sees them."""
+    return make_alert(*args, always_firing=True, **kwargs)
+
+
 def gen_alerts():
-    by_name = {a[0]: a for a in ALERT_CATALOG}
     alerts = []
-    for cid, env, *_ in CLUSTERS:
+    for cid, env, _plat, _ver, _region, _n, gpu in CLUSTERS:
         story = STORIES.get(cid)
-        base = {"dev": 5, "test": 6, "prod": 7}[env]
-        pool = [a for a in ALERT_CATALOG if a[0] in BACKGROUND for _ in range(a[5])]
-        for _ in range(base + random.randint(0, 4)):
-            spec = random.choice(pool)
-            ns = random.choice(APPS) if spec[2] == "workload" else None
-            alerts.append(make_alert(cid, env, spec, NOW - timedelta(minutes=random.randint(3, 600)), ns))
+        pool = [a for a in BACKGROUND if gpu or ALERT_CATALOG[a][1] != "gpu" for _ in range(ALERT_CATALOG[a][4])]
+        for _ in range({"dev": 4, "test": 5, "prod": 6}[env] + random.randint(0, 3)):
+            alerts.append(make_alert(cid, env, random.choice(pool), NOW - timedelta(minutes=random.randint(3, 600))))
         if story == "etcd_disk":
             t0 = NOW - timedelta(minutes=95)
-            for name, off in [("EtcdHighCommitDurations", 0), ("KubeAPIErrorBudgetBurn", 20), ("ClusterOperatorDegraded", 35), ("KubePodCrashLooping", 40), ("KubeDeploymentReplicasMismatch", 48)]:
-                for k in range(2 if name != "EtcdHighCommitDurations" else 1):
-                    alerts.append(make_alert(cid, env, by_name[name], t0 + timedelta(minutes=off + k * 3), random.choice(APPS) if "Pod" in name or "Deploy" in name else None, "etcd-backed latency"))
+            for name, off, reps in [("EtcdHighCommitDurations", 0, 1), ("KubeAPIErrorBudgetBurn", 20, 2), ("ClusterOperatorDegraded", 35, 2),
+                                    ("KubePodCrashLooping", 40, 2), ("KubeDeploymentReplicasMismatch", 48, 2)]:
+                for k in range(reps):
+                    alerts.append(story_alert(cid, env, name, t0 + timedelta(minutes=off + k * 3), None, "etcd-backed latency"))
         if story == "node_pool":
             t0 = NOW - timedelta(minutes=70)
             for k in range(2):
-                alerts.append(make_alert(cid, env, by_name["KubeNodeNotReady"], t0 + timedelta(minutes=k * 2), None, f"worker pool aro-prod-01-worker-{6 + k:02d}"))
-            for app in ["claims", "eligibility", "member-portal"]:
-                alerts.append(make_alert(cid, env, by_name["KubeDeploymentReplicasMismatch"], t0 + timedelta(minutes=12), app))
-            alerts.append(make_alert(cid, env, by_name["KubePodCrashLooping"], t0 + timedelta(minutes=15), "claims"))
-        if story == "single_node":
-            alerts.append(make_alert(cid, env, by_name["KubeNodeNotReady"], NOW - timedelta(minutes=2500), None, "worker ocp-prod-02-worker-07"))
-            alerts[-1]["status"] = "firing"
+                alerts.append(story_alert(cid, env, "KubeNodeNotReady", t0 + timedelta(minutes=k * 2), None, f"node group ng-general, {cid}-worker-{6 + k:02d}"))
+            for app in ["orders", "inventory", "checkout"]:
+                alerts.append(story_alert(cid, env, "KubeDeploymentReplicasMismatch", t0 + timedelta(minutes=12), app))
+            alerts.append(story_alert(cid, env, "KubePodCrashLooping", t0 + timedelta(minutes=15), "orders"))
         if story == "gpu_issue":
             t0 = NOW - timedelta(minutes=140)
-            alerts.append(make_alert(cid, env, by_name["GPUNodeXidError"], t0, None, "XID 79 on ocp-test-01-gpu-11"))
-            alerts.append(make_alert(cid, env, by_name["GPUNodeXidError"], t0 + timedelta(minutes=9), None, "XID 79 on ocp-test-01-gpu-11"))
+            for k in range(2):
+                alerts.append(story_alert(cid, env, "GPUNodeXidError", t0 + timedelta(minutes=k * 9), None, f"XID 79 on {cid}-gpu-10"))
             for k in range(3):
-                alerts.append(make_alert(cid, env, by_name["RayClusterPodPending"], t0 + timedelta(minutes=25 + k * 4), "ray-system"))
-            alerts.append(make_alert(cid, env, by_name["ClusterOperatorDegraded"], t0 + timedelta(minutes=30), None, "nvidia-gpu-operator"))
+                alerts.append(story_alert(cid, env, "RayClusterPodPending", t0 + timedelta(minutes=25 + k * 4), "ray-system"))
         if story == "registry":
             t0 = NOW - timedelta(minutes=55)
-            for app in ["payments", "claims", "provider-search", "eligibility"]:
-                alerts.append(make_alert(cid, env, by_name["ImagePullBackOff"], t0 + timedelta(minutes=random.randint(0, 8)), app, "registry pull timeout"))
-            alerts.append(make_alert(cid, env, by_name["ClusterOperatorDegraded"], t0 + timedelta(minutes=10), None, "image-registry"))
+            for app in ["payments", "catalog", "search", "orders"]:
+                alerts.append(story_alert(cid, env, "ImagePullBackOff", t0 + timedelta(minutes=random.randint(0, 8)), app, "registry pull unauthorized"))
+        if story == "single_node":
+            alerts.append(story_alert(cid, env, "KubeNodeNotReady", NOW - timedelta(minutes=2500), None, f"{cid}-worker-06"))
     alerts.sort(key=lambda a: a["fired_at"], reverse=True)
     return alerts
+
+
+CHANGE_DESC = {
+    "*": ["Upgrade cluster Kubernetes version", "Rotate ingress certificates", "Roll out Argo CD ApplicationSet update",
+          "Patch node image", "Scale node pool", "Update network policy baseline", "Helm upgrade for shared monitoring stack"],
+    "ocp": ["Upgrade OpenShift minor version", "Rotate ingress certificates", "Roll out Argo CD ApplicationSet update",
+            "Increase etcd disk IOPS tier", "Patch RHCOS node image", "Scale MachineSet", "Update network policy baseline"],
+}
 
 
 def gen_changes():
     rows, n = [], 4000
     types = ["standard", "normal", "normal", "emergency"]
-    desc = [
-        "Upgrade OpenShift minor version", "Rotate ingress certificates", "Roll out ArgoCD application set update",
-        "Increase etcd disk IOPS tier", "Patch worker node OS image", "Update image registry storage config",
-        "Scale machine pool", "Deploy NVIDIA GPU operator update", "Update network policy baseline", "Helm release upgrade for shared monitoring stack",
-    ]
     for cid, env, *_ in CLUSTERS:
-        for _ in range(random.randint(2, 4)):
+        desc = CHANGE_DESC["ocp" if cid.startswith("ocp") else "*"]
+        for _ in range(random.randint(2, 3)):
             n += 1
-            start = NOW - timedelta(hours=random.randint(2, 120))
+            start = NOW - timedelta(hours=random.randint(8, 120))
             rows.append({"change_id": f"CHG00{n}", "cluster_id": cid, "environment": env, "type": random.choice(types),
                          "short_description": random.choice(desc), "state": random.choice(["Closed", "Closed", "Implement", "Scheduled"]),
                          "risk": random.choice(["low", "moderate", "high"]), "planned_start": ts(start),
                          "planned_end": ts(start + timedelta(hours=2)), "assigned_to": random.choice(OWNERS)})
     # Changes that line up with the stories
     for cid, env, desc_, hrs in [
-        ("aro-prod-01", "prod", "Patch worker node OS image", 1.4),
-        ("ocp-dev-01", "dev", "Update image registry storage config", 1.1),
-        ("ocp-prod-01", "prod", "Roll out ArgoCD application set update", 2.2),
+        ("eks-prod01", "prod", "Roll out new EKS node AMI to node group ng-general", 1.4),
+        ("aks-dev01", "dev", "Rotate container registry pull credentials", 1.1),
+        ("ocp-prod01", "prod", "Roll out Argo CD ApplicationSet update", 2.2),
     ]:
         n += 1
         start = NOW - timedelta(hours=hrs + 0.5)
@@ -191,14 +236,14 @@ def gen_changes():
 
 def gen_incidents():
     rows = [
-        ("INC0041201", "ocp-prod-01", "prod", 2, "In Progress", "Elevated API latency and slow deployments in prod-01", "Platform SRE", 90),
-        ("INC0041188", "aro-prod-01", "prod", 1, "New", "Claims and eligibility pods unavailable after node loss", "", 62),
-        ("INC0041175", "ocp-test-01", "test", 3, "Assigned", "Ray workers stuck pending, GPU node reporting XID errors", "Platform SRE", 135),
-        ("INC0041169", "ocp-dev-01", "dev", 3, "New", "Image pull failures across multiple namespaces", "", 50),
-        ("INC0041102", "ocp-prod-02", "prod", 3, "On Hold", "Intermittent worker node NotReady, awaiting vendor reply", "Platform SRE", 2600),
-        ("INC0041044", "tanzu-prod-01", "prod", 4, "Resolved", "Certificate warning on legacy Tanzu ingress", "Network Ops", 4300),
-        ("INC0040987", "ocp-prod-01", "prod", 3, "Resolved", "PVC filling up in claims namespace", "Storage Ops", 5200),
-        ("INC0040950", "aro-test-01", "test", 4, "Closed", "ArgoCD app drift on test", "App Support", 7200),
+        ("INC0041201", "ocp-prod01", "prod", 2, "In Progress", "Elevated API latency and slow deployments on ocp-prod01", "Platform SRE", 90),
+        ("INC0041188", "eks-prod01", "prod", 1, "New", "Orders and inventory pods unavailable after node loss", "", 62),
+        ("INC0041175", "gke-test01", "test", 3, "Assigned", "Ray workers stuck pending, GPU node reporting XID errors", "Platform SRE", 135),
+        ("INC0041169", "aks-dev01", "dev", 3, "New", "Image pull failures across multiple namespaces", "", 50),
+        ("INC0041102", "aks-prod01", "prod", 3, "On Hold", "Intermittent worker node NotReady, awaiting cloud provider reply", "Platform SRE", 2600),
+        ("INC0041044", "gke-prod01", "prod", 4, "Resolved", "Certificate warning on legacy ingress", "Network Ops", 4300),
+        ("INC0040987", "ocp-prod01", "prod", 3, "Resolved", "PVC filling up in orders namespace", "Storage Ops", 5200),
+        ("INC0040950", "eks-test01", "test", 4, "Closed", "Argo CD app drift on test", "App Support", 7200),
     ]
     out = []
     for num, cid, env, prio, state, sd, grp, age in rows:
@@ -206,7 +251,7 @@ def gen_incidents():
         out.append({"incident_number": num, "cluster_id": cid, "environment": env, "priority": prio, "state": state,
                     "short_description": sd, "assignment_group": grp, "opened_at": ts(opened),
                     "updated_at": ts(opened + timedelta(minutes=min(age - 1, random.randint(5, 40)))),
-                    "caller": random.choice(["monitoring-integration", "monitoring-integration", "j.rivera", "a.chen"])})
+                    "caller": random.choice(["monitoring-integration", "monitoring-integration", "oncall-sre", "app-owner"])})
     return out
 
 
@@ -219,6 +264,14 @@ def write(name, rows):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Generate OpsPilot sample CSVs")
+    for env in ("dev", "test", "prod"):
+        ap.add_argument(f"--{env}", type=int, default=CLUSTER_COUNTS[env], help=f"{env} clusters per platform (default {CLUSTER_COUNTS[env]})")
+    args = ap.parse_args()
+    CLUSTERS = build_clusters({"dev": args.dev, "test": args.test, "prod": args.prod})
+
     c, n = gen_clusters_nodes()
     write("clusters.csv", c)
     write("nodes.csv", n)

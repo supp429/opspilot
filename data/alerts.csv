@@ -1,99 +1,107 @@
 alert_id,cluster_id,environment,alertname,severity,component,namespace,summary,fired_at,status
-ALR-842411,ocp-prod-02,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:43:00,firing
-ALR-998348,ocp-dev-01,dev,GPUUtilizationLow,info,gpu,redhat-ods-applications,Allocated GPU idle for over 2 hours,2026-12-15 21:37:00,firing
-ALR-342720,aro-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:24:00,firing
-ALR-553014,tanzu-prod-01,prod,KubePodCrashLooping,warning,workload,eligibility,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 21:17:00,firing
-ALR-890870,ocp-test-01,test,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 21:16:00,firing
-ALR-650121,ocp-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,ray-system,Deployment has not matched expected replicas (etcd-backed latency),2026-12-15 21:16:00,firing
-ALR-557007,ocp-dev-01,dev,ClusterOperatorDegraded,critical,operator,openshift-cluster-version,A cluster operator is reporting Degraded (image-registry),2026-12-15 21:15:00,firing
-ALR-938722,ocp-dev-01,dev,ImagePullBackOff,warning,workload,provider-search,Pods cannot pull image from registry (registry pull timeout),2026-12-15 21:13:00,firing
-ALR-859782,ocp-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,member-portal,Deployment has not matched expected replicas (etcd-backed latency),2026-12-15 21:13:00,firing
-ALR-664365,ocp-dev-01,dev,ImagePullBackOff,warning,workload,claims,Pods cannot pull image from registry (registry pull timeout),2026-12-15 21:11:00,firing
-ALR-157174,ocp-prod-02,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:11:00,firing
-ALR-413118,ocp-dev-01,dev,ImagePullBackOff,warning,workload,payments,Pods cannot pull image from registry (registry pull timeout),2026-12-15 21:10:00,firing
-ALR-611945,ocp-dev-01,dev,ImagePullBackOff,warning,workload,eligibility,Pods cannot pull image from registry (registry pull timeout),2026-12-15 21:08:00,firing
-ALR-326895,ocp-prod-01,prod,KubePodCrashLooping,warning,workload,claims,Pod is restarting repeatedly (CrashLoopBackOff) (etcd-backed latency),2026-12-15 21:08:00,firing
-ALR-372793,aro-dev-01,dev,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 21:06:00,firing
-ALR-899213,ocp-prod-01,prod,KubePodCrashLooping,warning,workload,eligibility,Pod is restarting repeatedly (CrashLoopBackOff) (etcd-backed latency),2026-12-15 21:05:00,firing
-ALR-307428,aro-prod-01,prod,KubePodCrashLooping,warning,workload,claims,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 21:05:00,firing
-ALR-430876,ocp-prod-01,prod,ClusterOperatorDegraded,critical,operator,openshift-cluster-version,A cluster operator is reporting Degraded (etcd-backed latency),2026-12-15 21:03:00,firing
-ALR-259097,aro-prod-01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 21:03:00,firing
-ALR-344762,aro-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,claims,Deployment has not matched expected replicas,2026-12-15 21:02:00,acknowledged
-ALR-926097,aro-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,eligibility,Deployment has not matched expected replicas,2026-12-15 21:02:00,firing
-ALR-718439,aro-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,member-portal,Deployment has not matched expected replicas,2026-12-15 21:02:00,firing
-ALR-226516,ocp-prod-01,prod,ClusterOperatorDegraded,critical,operator,openshift-cluster-version,A cluster operator is reporting Degraded (etcd-backed latency),2026-12-15 21:00:00,firing
-ALR-576086,aro-prod-01,prod,KubeNodeNotReady,critical,node,kube-system,Node has been NotReady for more than 5 minutes (worker pool aro-prod-01-worker-07),2026-12-15 20:52:00,firing
-ALR-396451,aro-prod-01,prod,KubeNodeNotReady,critical,node,kube-system,Node has been NotReady for more than 5 minutes (worker pool aro-prod-01-worker-06),2026-12-15 20:50:00,firing
-ALR-421517,ocp-prod-01,prod,KubeAPIErrorBudgetBurn,critical,control-plane,openshift-kube-apiserver,API server error budget burning fast (etcd-backed latency),2026-12-15 20:48:00,firing
-ALR-836996,ocp-prod-01,prod,KubeAPIErrorBudgetBurn,critical,control-plane,openshift-kube-apiserver,API server error budget burning fast (etcd-backed latency),2026-12-15 20:45:00,firing
-ALR-593152,aro-dev-01,dev,KubeDeploymentReplicasMismatch,warning,workload,member-portal,Deployment has not matched expected replicas,2026-12-15 20:34:00,firing
-ALR-353080,ocp-prod-01,prod,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 20:30:00,firing
-ALR-677124,ocp-prod-01,prod,EtcdHighCommitDurations,warning,control-plane,openshift-etcd,etcd disk commit latency above 100ms (etcd-backed latency),2026-12-15 20:25:00,firing
-ALR-899787,aro-prod-01,prod,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 20:16:00,firing
-ALR-944657,ocp-test-01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:13:00,firing
-ALR-112861,ocp-prod-02,prod,CertificateExpiringSoon,warning,security,openshift-ingress,Certificate expires within 14 days,2026-12-15 20:12:00,firing
-ALR-693423,ocp-test-01,test,ClusterOperatorDegraded,critical,operator,openshift-cluster-version,A cluster operator is reporting Degraded (nvidia-gpu-operator),2026-12-15 20:10:00,firing
-ALR-991597,ocp-test-01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:09:00,firing
-ALR-554582,aro-test-01,test,CPUThrottlingHigh,info,workload,provider-search,Container CPU throttled above 25%,2026-12-15 20:09:00,acknowledged
-ALR-706794,ocp-test-01,test,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 20:07:00,firing
-ALR-831059,ocp-test-01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:05:00,firing
-ALR-915573,ocp-test-01,test,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 20:00:00,firing
-ALR-757711,ocp-test-01,test,GPUNodeXidError,critical,gpu,nvidia-gpu-operator,NVIDIA XID error reported by GPU driver (XID 79 on ocp-test-01-gpu-11),2026-12-15 19:49:00,firing
-ALR-768854,ocp-prod-02,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 19:48:00,firing
-ALR-720859,ocp-test-01,test,GPUNodeXidError,critical,gpu,nvidia-gpu-operator,NVIDIA XID error reported by GPU driver (XID 79 on ocp-test-01-gpu-11),2026-12-15 19:40:00,firing
-ALR-378535,tanzu-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 19:25:00,firing
-ALR-931131,tanzu-prod-01,prod,KubePodCrashLooping,warning,workload,payments,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 19:08:00,firing
-ALR-678805,aro-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 19:00:00,firing
-ALR-593355,tanzu-prod-01,prod,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 18:58:00,firing
-ALR-713762,tanzu-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,member-portal,Deployment has not matched expected replicas,2026-12-15 18:52:00,firing
-ALR-611233,ocp-prod-01,prod,CPUThrottlingHigh,info,workload,member-portal,Container CPU throttled above 25%,2026-12-15 18:51:00,firing
-ALR-979995,ocp-test-01,test,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 18:33:00,firing
-ALR-167348,ocp-dev-01,dev,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 18:18:00,firing
-ALR-587623,ocp-test-01,test,KubePodCrashLooping,warning,workload,eligibility,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 18:14:00,firing
-ALR-524045,ocp-prod-01,prod,KubePodCrashLooping,warning,workload,member-portal,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 18:11:00,firing
-ALR-781725,ocp-test-01,test,KubePodCrashLooping,warning,workload,member-portal,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 18:08:00,firing
-ALR-913373,aro-prod-01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 18:06:00,firing
-ALR-501641,ocp-dev-01,dev,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 18:01:00,firing
-ALR-232352,ocp-test-01,test,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 17:53:00,firing
-ALR-127121,tanzu-prod-01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 17:41:00,firing
-ALR-792509,aro-prod-01,prod,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 17:27:00,firing
-ALR-437960,aro-test-01,test,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 17:23:00,firing
-ALR-704238,tanzu-prod-01,prod,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 17:22:00,firing
-ALR-682789,ocp-prod-01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 17:15:00,firing
-ALR-888539,aro-dev-01,dev,CPUThrottlingHigh,info,workload,provider-search,Container CPU throttled above 25%,2026-12-15 17:13:00,acknowledged
-ALR-572700,aro-test-01,test,CPUThrottlingHigh,info,workload,payments,Container CPU throttled above 25%,2026-12-15 17:12:00,firing
-ALR-338533,ocp-prod-02,prod,CPUThrottlingHigh,info,workload,claims,Container CPU throttled above 25%,2026-12-15 16:54:00,firing
-ALR-717113,aro-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,provider-search,Deployment has not matched expected replicas,2026-12-15 16:53:00,acknowledged
-ALR-189318,aro-prod-01,prod,GPUUtilizationLow,info,gpu,redhat-ods-applications,Allocated GPU idle for over 2 hours,2026-12-15 16:46:00,acknowledged
-ALR-833723,tanzu-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,data-science,Deployment has not matched expected replicas,2026-12-15 16:46:00,firing
-ALR-393243,ocp-prod-01,prod,CPUThrottlingHigh,info,workload,member-portal,Container CPU throttled above 25%,2026-12-15 16:09:00,firing
-ALR-113266,aro-test-01,test,CertificateExpiringSoon,warning,security,openshift-ingress,Certificate expires within 14 days,2026-12-15 16:08:00,firing
-ALR-546173,ocp-prod-01,prod,CertificateExpiringSoon,warning,security,openshift-ingress,Certificate expires within 14 days,2026-12-15 16:05:00,acknowledged
-ALR-275939,ocp-test-01,test,PrometheusRuleFailures,info,monitoring,openshift-monitoring,Rule evaluations are failing,2026-12-15 15:40:00,firing
-ALR-452737,ocp-prod-01,prod,GPUUtilizationLow,info,gpu,redhat-ods-applications,Allocated GPU idle for over 2 hours,2026-12-15 15:29:00,firing
-ALR-600149,ocp-dev-01,dev,GPUUtilizationLow,info,gpu,redhat-ods-applications,Allocated GPU idle for over 2 hours,2026-12-15 15:28:00,firing
-ALR-849747,ocp-test-01,test,KubePersistentVolumeFillingUp,warning,storage,claims,PVC usage above 85%,2026-12-15 15:11:00,firing
-ALR-859359,aro-dev-01,dev,KubePersistentVolumeFillingUp,warning,storage,claims,PVC usage above 85%,2026-12-15 15:03:00,firing
-ALR-735770,aro-prod-01,prod,KubePodCrashLooping,warning,workload,eligibility,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 14:51:00,firing
-ALR-508396,ocp-dev-01,dev,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 14:47:00,acknowledged
-ALR-242291,aro-dev-01,dev,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 14:39:00,firing
-ALR-793655,aro-test-01,test,CertificateExpiringSoon,warning,security,openshift-ingress,Certificate expires within 14 days,2026-12-15 14:39:00,firing
-ALR-457256,ocp-prod-02,prod,KubeDeploymentReplicasMismatch,warning,workload,provider-search,Deployment has not matched expected replicas,2026-12-15 14:26:00,firing
-ALR-822858,aro-prod-01,prod,KubePodCrashLooping,warning,workload,provider-search,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 14:16:00,firing
-ALR-442722,aro-dev-01,dev,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 14:12:00,firing
-ALR-841666,aro-test-01,test,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 14:07:00,firing
-ALR-219629,ocp-prod-02,prod,KubePodCrashLooping,warning,workload,member-portal,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 13:48:00,firing
-ALR-587455,aro-test-01,test,CPUThrottlingHigh,info,workload,eligibility,Container CPU throttled above 25%,2026-12-15 13:42:00,firing
-ALR-569945,ocp-prod-01,prod,KubeDeploymentReplicasMismatch,warning,workload,data-science,Deployment has not matched expected replicas,2026-12-15 13:35:00,firing
-ALR-666211,tanzu-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 13:25:00,firing
-ALR-782054,aro-test-01,test,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 13:03:00,firing
-ALR-128276,aro-dev-01,dev,KubeDeploymentReplicasMismatch,warning,workload,claims,Deployment has not matched expected replicas,2026-12-15 12:51:00,acknowledged
-ALR-588557,ocp-dev-01,dev,KubePersistentVolumeFillingUp,warning,storage,claims,PVC usage above 85%,2026-12-15 12:42:00,firing
-ALR-894993,ocp-prod-01,prod,CertificateExpiringSoon,warning,security,openshift-ingress,Certificate expires within 14 days,2026-12-15 12:29:00,firing
-ALR-795205,aro-dev-01,dev,GPUUtilizationLow,info,gpu,redhat-ods-applications,Allocated GPU idle for over 2 hours,2026-12-15 12:20:00,firing
-ALR-751194,aro-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 12:15:00,firing
-ALR-402630,tanzu-prod-01,prod,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 12:15:00,firing
-ALR-810250,ocp-test-01,test,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 12:08:00,acknowledged
-ALR-715643,tanzu-prod-01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 12:08:00,acknowledged
-ALR-486945,ocp-prod-01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 12:02:00,firing
-ALR-520172,ocp-prod-02,prod,KubeNodeNotReady,critical,node,kube-system,Node has been NotReady for more than 5 minutes (worker ocp-prod-02-worker-07),2026-12-14 04:20:00,firing
+ALR-842411,aks-dev01,dev,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:43:00,firing
+ALR-342720,aks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:24:00,firing
+ALR-553014,eks-test01,test,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 21:17:00,firing
+ALR-409445,ocp-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,payments,Deployment has not matched expected replicas (etcd-backed latency),2026-12-15 21:16:00,firing
+ALR-237795,ocp-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,inventory,Deployment has not matched expected replicas (etcd-backed latency),2026-12-15 21:13:00,firing
+ALR-219629,aks-dev01,dev,ImagePullBackOff,warning,workload,catalog,Pods cannot pull image from registry (registry pull unauthorized),2026-12-15 21:12:00,firing
+ALR-177680,aks-dev01,dev,ImagePullBackOff,warning,workload,orders,Pods cannot pull image from registry (registry pull unauthorized),2026-12-15 21:12:00,firing
+ALR-157174,aks-dev01,dev,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 21:11:00,firing
+ALR-934816,ocp-dev01,dev,KubePodCrashLooping,warning,workload,checkout,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 21:10:00,firing
+ALR-482584,ocp-prod01,prod,KubePodCrashLooping,warning,workload,orders,Pod is restarting repeatedly (CrashLoopBackOff) (etcd-backed latency),2026-12-15 21:08:00,firing
+ALR-881369,ocp-prod01,prod,CPUThrottlingHigh,info,workload,orders,Container CPU throttled above 25%,2026-12-15 21:07:00,firing
+ALR-520172,aks-dev01,dev,ImagePullBackOff,warning,workload,search,Pods cannot pull image from registry (registry pull unauthorized),2026-12-15 21:06:00,firing
+ALR-364742,aks-dev01,dev,ImagePullBackOff,warning,workload,payments,Pods cannot pull image from registry (registry pull unauthorized),2026-12-15 21:05:00,firing
+ALR-380028,eks-prod01,prod,KubePodCrashLooping,warning,workload,orders,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 21:05:00,firing
+ALR-134985,ocp-prod01,prod,KubePodCrashLooping,warning,workload,search,Pod is restarting repeatedly (CrashLoopBackOff) (etcd-backed latency),2026-12-15 21:05:00,firing
+ALR-926918,ocp-prod01,prod,ClusterOperatorDegraded,critical,operator,kube-system,A cluster operator is reporting Degraded (etcd-backed latency),2026-12-15 21:03:00,firing
+ALR-896907,eks-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,orders,Deployment has not matched expected replicas,2026-12-15 21:02:00,firing
+ALR-154118,eks-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,inventory,Deployment has not matched expected replicas,2026-12-15 21:02:00,firing
+ALR-313446,eks-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,checkout,Deployment has not matched expected replicas,2026-12-15 21:02:00,firing
+ALR-423939,ocp-prod01,prod,ClusterOperatorDegraded,critical,operator,kube-system,A cluster operator is reporting Degraded (etcd-backed latency),2026-12-15 21:00:00,firing
+ALR-899787,aks-prod01,prod,GPUUtilizationLow,info,gpu,ml-training,Allocated GPU idle for over 2 hours,2026-12-15 20:56:00,firing
+ALR-563513,eks-prod01,prod,KubeNodeNotReady,critical,node,kube-system,"Node has been NotReady for more than 5 minutes (node group ng-general, eks-prod01-worker-07)",2026-12-15 20:52:00,firing
+ALR-755788,eks-prod01,prod,KubeNodeNotReady,critical,node,kube-system,"Node has been NotReady for more than 5 minutes (node group ng-general, eks-prod01-worker-06)",2026-12-15 20:50:00,firing
+ALR-141337,ocp-prod01,prod,KubeAPIErrorBudgetBurn,critical,control-plane,openshift-kube-apiserver,API server error budget burning fast (etcd-backed latency),2026-12-15 20:48:00,firing
+ALR-777737,ocp-prod01,prod,KubeAPIErrorBudgetBurn,critical,control-plane,openshift-kube-apiserver,API server error budget burning fast (etcd-backed latency),2026-12-15 20:45:00,firing
+ALR-993140,ocp-dev01,dev,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 20:35:00,firing
+ALR-360247,aks-test01,test,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 20:30:00,firing
+ALR-555052,ocp-dev01,dev,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 20:25:00,acknowledged
+ALR-757937,ocp-prod01,prod,EtcdHighCommitDurations,warning,control-plane,openshift-etcd,etcd disk commit latency above 100ms (etcd-backed latency),2026-12-15 20:25:00,firing
+ALR-274446,ocp-dev01,dev,CPUThrottlingHigh,info,workload,search,Container CPU throttled above 25%,2026-12-15 20:15:00,firing
+ALR-899929,gke-test01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:13:00,firing
+ALR-112861,aks-dev01,dev,CertificateExpiringSoon,warning,security,ingress-nginx,Certificate expires within 14 days,2026-12-15 20:12:00,firing
+ALR-678727,gke-test01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:09:00,firing
+ALR-448588,gke-test01,test,RayClusterPodPending,warning,gpu,ray-system,"Ray worker pods pending, insufficient GPUs",2026-12-15 20:05:00,firing
+ALR-223172,gke-dev01,dev,CPUThrottlingHigh,info,workload,search,Container CPU throttled above 25%,2026-12-15 20:01:00,firing
+ALR-461888,gke-test01,test,GPUNodeXidError,critical,gpu,gpu-operator,NVIDIA XID error reported by GPU driver (XID 79 on gke-test01-gpu-10),2026-12-15 19:49:00,firing
+ALR-768854,aks-dev01,dev,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 19:48:00,firing
+ALR-607868,gke-test01,test,GPUNodeXidError,critical,gpu,gpu-operator,NVIDIA XID error reported by GPU driver (XID 79 on gke-test01-gpu-10),2026-12-15 19:40:00,firing
+ALR-173201,gke-test01,test,CertificateExpiringSoon,warning,security,ingress-nginx,Certificate expires within 14 days,2026-12-15 19:38:00,firing
+ALR-758765,ocp-prod01,prod,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 19:37:00,firing
+ALR-583550,ocp-test01,test,GPUUtilizationLow,info,gpu,ml-training,Allocated GPU idle for over 2 hours,2026-12-15 19:31:00,firing
+ALR-786587,gke-prod01,prod,KubePodCrashLooping,warning,workload,search,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 19:30:00,acknowledged
+ALR-950544,aks-test01,test,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 19:25:00,firing
+ALR-378535,aks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 19:25:00,firing
+ALR-619389,gke-prod01,prod,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 19:22:00,acknowledged
+ALR-678805,aks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 19:00:00,firing
+ALR-593355,eks-test01,test,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 18:58:00,firing
+ALR-283573,ocp-test01,test,GPUUtilizationLow,info,gpu,ml-training,Allocated GPU idle for over 2 hours,2026-12-15 18:53:00,firing
+ALR-713762,eks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 18:52:00,firing
+ALR-751051,ocp-prod01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 18:43:00,firing
+ALR-338533,aks-dev01,dev,KubePodCrashLooping,warning,workload,checkout,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 18:39:00,firing
+ALR-545790,aks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 18:35:00,firing
+ALR-913373,aks-test01,test,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 18:06:00,firing
+ALR-736553,ocp-prod01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 18:02:00,firing
+ALR-817644,ocp-dev01,dev,KubePodCrashLooping,warning,workload,inventory,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 17:57:00,acknowledged
+ALR-266071,gke-dev01,dev,KubePodCrashLooping,warning,workload,inventory,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 17:52:00,firing
+ALR-127121,eks-test01,test,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 17:41:00,firing
+ALR-579027,ocp-prod01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 17:41:00,firing
+ALR-109853,ocp-test01,test,KubeDeploymentReplicasMismatch,warning,workload,inventory,Deployment has not matched expected replicas,2026-12-15 17:36:00,firing
+ALR-792509,aks-prod01,prod,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 17:27:00,firing
+ALR-960408,gke-test01,test,CertificateExpiringSoon,warning,security,ingress-nginx,Certificate expires within 14 days,2026-12-15 17:24:00,firing
+ALR-704238,eks-test01,test,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 17:22:00,firing
+ALR-673149,ocp-test01,test,KubeDeploymentReplicasMismatch,warning,workload,inventory,Deployment has not matched expected replicas,2026-12-15 17:03:00,firing
+ALR-560485,eks-dev01,dev,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 17:02:00,firing
+ALR-123005,ocp-prod01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 16:55:00,acknowledged
+ALR-978157,gke-test01,test,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 16:52:00,firing
+ALR-833723,eks-dev01,dev,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 16:46:00,firing
+ALR-723948,eks-dev01,dev,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 16:43:00,firing
+ALR-209680,eks-prod01,prod,KubePersistentVolumeFillingUp,warning,storage,inventory,PVC usage above 85%,2026-12-15 16:29:00,firing
+ALR-297816,gke-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,notifications,Deployment has not matched expected replicas,2026-12-15 16:28:00,acknowledged
+ALR-221552,eks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 16:26:00,acknowledged
+ALR-413685,ocp-test01,test,KubeDeploymentReplicasMismatch,warning,workload,orders,Deployment has not matched expected replicas,2026-12-15 16:04:00,firing
+ALR-752878,eks-prod01,prod,CertificateExpiringSoon,warning,security,ingress-nginx,Certificate expires within 14 days,2026-12-15 15:47:00,firing
+ALR-795928,gke-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,search,Deployment has not matched expected replicas,2026-12-15 15:27:00,firing
+ALR-699704,ocp-prod01,prod,NodeMemoryHighUtilization,warning,node,openshift-monitoring,Node memory above 90% for 15 minutes,2026-12-15 15:27:00,firing
+ALR-816318,ocp-test01,test,CPUThrottlingHigh,info,workload,orders,Container CPU throttled above 25%,2026-12-15 15:26:00,firing
+ALR-299869,gke-test01,test,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 15:25:00,acknowledged
+ALR-994787,ocp-prod01,prod,NodeFilesystemSpaceFillingUp,warning,node,openshift-monitoring,Filesystem predicted to fill within 24h,2026-12-15 15:24:00,firing
+ALR-387813,ocp-prod01,prod,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 15:12:00,firing
+ALR-822858,aks-prod01,prod,KubePodCrashLooping,warning,workload,search,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 14:59:00,firing
+ALR-145767,gke-prod01,prod,PrometheusRuleFailures,info,monitoring,monitoring,Rule evaluations are failing,2026-12-15 14:57:00,firing
+ALR-619536,eks-prod01,prod,KubePersistentVolumeFillingUp,warning,storage,inventory,PVC usage above 85%,2026-12-15 14:56:00,firing
+ALR-456385,gke-test01,test,PrometheusRuleFailures,info,monitoring,monitoring,Rule evaluations are failing,2026-12-15 14:53:00,acknowledged
+ALR-735770,aks-test01,test,ArgoCDAppHealthDegraded,warning,gitops,argocd,Application health is Degraded,2026-12-15 14:51:00,firing
+ALR-356059,ocp-test01,test,KubePersistentVolumeFillingUp,warning,storage,catalog,PVC usage above 85%,2026-12-15 14:36:00,firing
+ALR-832168,gke-dev01,dev,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 14:29:00,firing
+ALR-651499,gke-prod01,prod,KubePodCrashLooping,warning,workload,payments,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 14:27:00,acknowledged
+ALR-717113,aks-test01,test,KubeDeploymentReplicasMismatch,warning,workload,checkout,Deployment has not matched expected replicas,2026-12-15 14:24:00,acknowledged
+ALR-174637,aks-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 14:13:00,firing
+ALR-533321,eks-prod01,prod,CertificateExpiringSoon,warning,security,ingress-nginx,Certificate expires within 14 days,2026-12-15 14:04:00,firing
+ALR-377896,gke-prod01,prod,KubePodCrashLooping,warning,workload,notifications,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 13:57:00,firing
+ALR-457256,aks-dev01,dev,KubeDeploymentReplicasMismatch,warning,workload,search,Deployment has not matched expected replicas,2026-12-15 13:47:00,firing
+ALR-355570,gke-test01,test,KubeDeploymentReplicasMismatch,warning,workload,search,Deployment has not matched expected replicas,2026-12-15 13:43:00,firing
+ALR-667296,ocp-dev01,dev,ArgoCDAppOutOfSync,info,gitops,openshift-gitops,Application has been OutOfSync for over 30 minutes,2026-12-15 13:38:00,firing
+ALR-255813,gke-test01,test,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 13:36:00,firing
+ALR-592841,eks-prod01,prod,CPUThrottlingHigh,info,workload,payments,Container CPU throttled above 25%,2026-12-15 13:34:00,firing
+ALR-851413,gke-dev01,dev,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 13:27:00,firing
+ALR-666211,eks-dev01,dev,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 13:25:00,firing
+ALR-718849,gke-prod01,prod,NodeFilesystemSpaceFillingUp,warning,node,monitoring,Filesystem predicted to fill within 24h,2026-12-15 13:23:00,firing
+ALR-101206,eks-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,notifications,Deployment has not matched expected replicas,2026-12-15 13:11:00,firing
+ALR-498468,ocp-dev01,dev,ArgoCDAppHealthDegraded,warning,gitops,openshift-gitops,Application health is Degraded,2026-12-15 12:51:00,acknowledged
+ALR-576919,eks-prod01,prod,KubeDeploymentReplicasMismatch,warning,workload,payments,Deployment has not matched expected replicas,2026-12-15 12:34:00,firing
+ALR-197736,gke-dev01,dev,KubePodCrashLooping,warning,workload,search,Pod is restarting repeatedly (CrashLoopBackOff),2026-12-15 12:32:00,firing
+ALR-501574,gke-prod01,prod,NodeMemoryHighUtilization,warning,node,monitoring,Node memory above 90% for 15 minutes,2026-12-15 12:12:00,firing
+ALR-715643,eks-test01,test,ArgoCDAppOutOfSync,info,gitops,argocd,Application has been OutOfSync for over 30 minutes,2026-12-15 12:08:00,acknowledged
+ALR-174878,aks-prod01,prod,KubeNodeNotReady,critical,node,kube-system,Node has been NotReady for more than 5 minutes (aks-prod01-worker-06),2026-12-14 04:20:00,firing

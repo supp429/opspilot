@@ -1,0 +1,170 @@
+@use 'page-layout';
+
+/* ============ RESPONSIVE ============ */
+
+@include page-layout.compact(899px, 1100px) {
+  .col-6 { grid-column: span 12; }
+}
+
+@include page-layout.compact(899px, 1200px) {
+  .sv-regions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .sv-radials { grid-template-columns: 1fr; gap: 18px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 720.01px) and (max-width: 1100px) {
+  .shell { grid-template-columns: 72px minmax(0, 1fr); }
+  .d-sidebar {
+    padding: 20px 10px;
+    overflow-y: auto;   /* allow scroll on short viewports (e.g. 750×590) */
+    overflow-x: hidden;
+    z-index: 20;
+  }
+  .brand-text, .brand-tag, .nav-label, .nav-link > span:not(.nav-badge), .nav-link .nav-badge,
+  .workspace-text, .workspace-chev, .nav-link .chev { display: none; }
+  .brand { justify-content: center; padding: 0 0 18px; }
+  .nav-link { justify-content: center; padding: var(--nav-padding, 10px) 10px; }
+  .nav-item-group:has([aria-current]) > .nav-link { color: var(--primary); background: var(--primary-soft); }
+  .workspace { justify-content: center; padding: 6px; }
+
+  /* Rail-mode flyout submenu: positioned via JS as position:fixed so the
+     sidebar can scroll (overflow-y: auto above) without clipping the flyout,
+     and so it can be shifted up to fit when opened near the viewport bottom. */
+  .nav-submenu {
+    position: fixed;
+    inset-inline-start: 82px;          /* fallback; JS overwrites with trigger's getBoundingClientRect */
+    top: 0;
+    width: 200px;
+    max-height: 0;
+    margin-inline-start: 0;
+    padding: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    visibility: hidden;
+    z-index: 50;
+    transition: opacity 180ms ease, visibility 180ms;
+  }
+  .nav-submenu::before { display: none; }
+  .nav-item-group.is-open .nav-submenu {
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 0;
+    opacity: 1;
+    visibility: visible;
+  }
+  .nav-submenu a { padding: 8px 14px; font-size: 13px; border-radius: 6px; margin: 0 6px; }
+  .nav-submenu a:hover { padding-inline-start: 14px; }
+}
+
+@media (max-width: 880px) {
+  .crumbs > span:not(.current), .crumbs .sep { display: none; }
+  .crumbs { min-width: 0; overflow: hidden; }
+  .crumbs .current { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+@media (max-width: 720px) {
+  /* ---- Shell / sidebar drawer ----
+     Sidebar becomes position:fixed (off-grid), so collapse the grid to a
+     single column — otherwise .main is auto-placed into the empty column-1
+     (0px) and disappears. */
+  .shell { display: block; }
+  .d-sidebar {
+    position: fixed;
+    top: 0; inset-inline-start: 0;
+    width: 280px;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 100;                 /* above backdrop (90) */
+    transform: translateX(var(--drawer-offset, -100%));
+    transition: transform 240ms cubic-bezier(.2,.7,.2,1);
+    box-shadow: 0 12px 40px -8px rgb(0 0 0 / 0.4);
+    overscroll-behavior: contain;
+  }
+
+  body.has-drawer-open .d-sidebar { transform: translateX(0); }
+  body.has-drawer-open { overflow: hidden; }   /* lock scroll behind backdrop */
+
+  .hamburger { display: inline-flex; }
+
+  /* ---- Topbar: aggressive de-clutter ---- */
+  .d-topbar { padding: 0 12px; }
+  .topbar-actions { gap: 2px; }
+  @media (max-width: 350px) { .crumbs .current { display: none; } }
+
+  .crumbs { gap: 6px; flex: 1; }
+
+  /* Search becomes its own icon-button (text + kbd hidden, padding tightened) */
+  .cmd { min-width: 0; padding: 0; width: 36px; height: 36px; justify-content: center; }
+  .cmd span, .cmd .kbd { display: none; }
+  .cmd svg { width: 16px; height: 16px; }
+
+  /* Trim avatar margin */
+  .avatar { margin-inline-start: 2px; }
+
+  /* Anchor open menus to the topbar so every trigger fits the viewport. */
+  .topbar-actions .dd-wrap { position: static; }
+  .dd-menu {
+    min-width: 0;
+    width: calc(100vw - 16px);
+    max-width: 360px;
+    top: calc(100% + 4px);
+    inset-inline-end: 8px;
+  }
+  .dd-menu.dd-profile {
+    width: calc(100vw - 16px);
+    max-width: 280px;
+  }
+
+  /* ---- Content / hero / footer ---- */
+  .main {
+    --page-gutter: 16px;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .content { padding-block: 20px 16px; }
+  .d-footer { padding-block: 20px; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .hero { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .hero-actions { flex-wrap: wrap; }
+
+  /* ---- Generic grid ---- */
+  .grid { gap: var(--panel-gap, 16px); }
+
+  /* ---- Dashboard ---- */
+  .kpi-grid { grid-template-columns: 1fr; }
+  .sv-regions { grid-template-columns: 1fr; gap: 22px; }
+  .monthly-footer { gap: 16px; }
+  .wx-forecast { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .wx-hero { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .wx-date { text-align: start; }
+  .sales-summary { flex-direction: column; align-items: flex-start; gap: 12px; }
+
+  /* Card breathing room */
+  .card { padding: var(--panel-padding, 18px); }
+  .card-head { flex-wrap: wrap; gap: 10px; }
+
+  /* ---- Charts page ---- */
+  .chart-canvas-wrap { min-height: 200px; }
+
+  /* ---- Tables: ensure horizontal scroll fallback ---- */
+  .data-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .data-toolbar-left, .data-toolbar-right { min-width: 0; flex-wrap: wrap; }
+  .data-foot { flex-direction: column; gap: 12px; align-items: flex-start; }
+
+  .mail-hero { flex-direction: column; align-items: flex-start; gap: 16px; }
+}
+
+@media (max-width: 480px) {
+  .wx-forecast { grid-template-columns: repeat(2, 1fr); }
+  .form-actions { flex-direction: column; align-items: stretch; }
+  .form-actions .btn { width: 100%; justify-content: center; }
+  .form-actions .spacer { display: none; }
+
+  /* Static popover demos are centred on their trigger; keep the one that wraps
+     to the trailing edge inside the viewport. */
+  .popover-demo .pop { inset-inline: auto 0; transform: none; }
+  .popover-demo .pop::after { inset-inline: auto 16px; transform: none; }
+}

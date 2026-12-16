@@ -1,0 +1,193 @@
+/* ============ ERROR PAGES (404 / 500) ============ */
+
+.error-page {
+  background: var(--bg-card);
+}
+
+.error-shell {
+  width: min(100% - 48px, 992px);
+  min-height: 100vh;
+  min-height: 100svh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.error-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 82px;
+  border-bottom: 1px solid var(--border);
+}
+
+.error-brand .brand-logo { color: var(--t-inverse); }
+.error-brand .brand-name { font-size: 19px; }
+
+.error-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: clamp(36px, 7vw, 100px);
+  padding-block: 48px max(48px, 9vh);
+}
+
+.error-plate {
+  --error-accent: var(--primary);
+  --error-surface: color-mix(in srgb, var(--error-accent) 6%, var(--bg-card));
+  --error-line: color-mix(in srgb, var(--error-accent) 17%, transparent);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.24;
+  border-radius: 20px;
+  border: 1px solid var(--error-line);
+  background-color: var(--error-surface);
+  background-image: radial-gradient(var(--error-line) 1px, transparent 1px);
+  background-size: 15px 15px;
+  color: color-mix(in srgb, var(--error-accent) 72%, var(--t-base));
+}
+
+.error-plate--500 { --error-accent: var(--purple); }
+
+.error-plate::before,
+.error-plate::after {
+  content: '';
+  z-index: -1;
+  position: absolute;
+  width: 68%;
+  aspect-ratio: 1;
+  border: 1px solid var(--error-line);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px var(--error-surface), 0 0 0 19px var(--error-line);
+}
+
+.error-plate::before { top: -38%; inset-inline-end: -15%; }
+.error-plate::after { bottom: -42%; inset-inline-start: -18%; }
+.error-plate--500::before,
+.error-plate--500::after {
+  border-radius: 18%;
+  transform: rotate(-24deg);
+}
+
+.error-caption,
+.error-symbol {
+  position: absolute;
+  top: 24px;
+}
+
+.error-caption {
+  inset-inline-start: 24px;
+  font: 500 11px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.error-symbol {
+  inset-inline-end: 24px;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.error-code {
+  font: 700 clamp(100px, 13vw, 185px) var(--font-display);
+  line-height: 1;
+  letter-spacing: -0.07em;
+  padding-inline-end: 0.07em;
+  text-shadow: 3px 3px var(--error-surface), 5px 5px var(--error-line);
+}
+
+.error-content h1 {
+  margin: 0;
+  font: 700 clamp(38px, 4vw, 58px) var(--font-display);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+}
+
+.error-content p {
+  margin: 16px 0 24px;
+  max-width: 38ch;
+  font-size: 16px;
+  color: var(--t-muted);
+}
+
+.error-actions,
+.error-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.error-actions .btn {
+  min-height: 44px;
+  padding-inline: 16px;
+  justify-content: center;
+}
+
+.error-shortcuts {
+  margin-top: 30px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+  gap: 0 22px;
+}
+
+.error-shortcuts h2 {
+  width: 100%;
+  margin: 0;
+  color: var(--t-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.error-shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.error-shortcuts a:hover { text-decoration: underline; }
+
+.error-main a:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .error-shell { max-width: 460px; }
+  .error-brand { min-height: 66px; }
+  .error-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-block: 24px 40px;
+  }
+  .error-plate {
+    aspect-ratio: auto;
+    min-height: 148px;
+  }
+  .error-plate::before { top: -95%; }
+  .error-plate::after { bottom: -110%; }
+  .error-code { font-size: 86px; }
+  .error-caption { top: 12px; inset-inline-start: 16px; }
+  .error-symbol { top: 12px; inset-inline-end: 16px; width: 16px; height: 16px; }
+  .error-content p { margin: 10px 0 20px; }
+  .error-shortcuts { margin-top: 22px; }
+}
+
+@media (max-width: 380px) {
+  .error-shell { width: calc(100% - 32px); }
+  .error-actions .btn { flex: 1 1 auto; }
+}

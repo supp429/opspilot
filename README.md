@@ -25,6 +25,16 @@ Set `ANTHROPIC_API_KEY` to have Claude write the triage findings. Without it the
 - `backend/app/knowledge.py`: runbook rules now, RAG in phase 3
 - `frontend/src`: React, Vite, Tailwind, Recharts
 
+## Sample data
+
+The generator builds clusters on Azure AKS, Amazon EKS, Google GKE and OpenShift, named `<platform>-<env><nn>`:
+`aks-dev01`, `eks-test01`, `gke-prod01`, `ocp-prod01` and so on. Default is one cluster per platform per environment.
+For more, the number at the end goes up:
+
+    uv run python ../data/generate_sample_data.py --prod 3 --test 2   # aks-prod01..03, aks-test01..02, ...
+
+Per-platform counts can be set in `PLATFORM_COUNTS` at the top of the script.
+
 ## Using your real exports
 
 Keep the column names in the sample CSVs, replace the files, click Reload CSVs. Delete `as_of.txt` to use the current clock.
