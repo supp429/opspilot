@@ -1,0 +1,92 @@
+# OpsPilot: instructions for AI assistants
+
+Read this before working on the repo. It holds the project goals, the decisions made so far
+and the rules for working with the owner. Keep it current when a decision changes.
+
+## What this is
+
+OpsPilot is an agentic SRE platform for Kubernetes and OpenShift. It continuously monitors,
+triages and helps resolve platform issues.
+
+This is a personal training capstone project, not a company project. All sample data is invented.
+Do not add real company names, systems, people or data.
+
+## Owner's requirements
+
+- The owner acts as product owner for enterprise Kubernetes and OpenShift platforms.
+- Modern, elegant UI showing cluster status, current alerts, incidents and similar.
+- Three environments: development, test and production.
+- The system acts as a platform SRE: continuously monitor, triage and resolve issues.
+- Hooks into ServiceNow for incident and change management.
+- Uses a Kubernetes/OpenShift MCP server for cluster data.
+- Multi-agent architecture.
+- RAG over environment-specific knowledge (runbooks, past incidents).
+- **Recommend tools and get the owner's approval before using or adding them.** This covers new
+  frameworks, services, MCP servers, major libraries and external APIs.
+- **Build gradually.** Start with one basic agent and grow to the full multi-agent system.
+
+## Working with the owner
+
+- Write plainly and directly. No filler, no corporate phrasing, no em-dashes.
+- Ask before committing or pushing. Commit as `supp429 <supp429@users.noreply.github.com>`.
+- The repo uses SHA-256 object format. Some git tools and CI systems do not support it yet.
+- Never commit secrets (`.env`, API keys, kubeconfigs).
+
+## Roadmap
+
+1. **Done:** one read-only triage agent reading CSV files, plus the dashboard.
+2. Live data from a Kubernetes/OpenShift MCP server, read-only.
+3. RAG over runbooks and past incidents (replaces `backend/app/knowledge.py`).
+4. ServiceNow integration for incidents and changes. Any write needs human approval first.
+5. More agents (remediation, change risk, capacity) under a supervisor.
+
+The agent stays read-only until a phase explicitly adds writes with an approval step.
+
+## Stack (approved)
+
+- **Backend:** Python 3.12+, FastAPI, pandas. Managed with `uv` (`pyproject.toml`, `uv.lock`).
+- **Agent:** LangGraph. Graph is `load_context -> correlate -> reason -> rank` in `backend/app/agent.py`.
+  Uses Claude through `langchain-anthropic` when `ANTHROPIC_API_KEY` is set, otherwise the rules in
+  `backend/app/knowledge.py`. The UI shows which engine ran.
+- **Frontend:** React 19, Vite 8, Recharts 3, lucide-react. Node 20.19+.
+- **UI theme:** Adminator v4.5.1 by Colorlib, MIT licensed. Its SCSS is vendored unchanged in
+  `frontend/src/vendor/adminator/` with its LICENSE. Keep the footer credit. Build UI with Adminator's
+  class names and CSS variables (`--primary`, `--danger`, `--bg-card` and so on) so light and dark
+  mode both work. OpsPilot-only styles go in `frontend/src/app.css`. No Tailwind.
+- Fonts are self-hosted through `@fontsource` packages.
+
+## Layout
+
+    backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
+    backend/app/agent.py       LangGraph triage agent
+    backend/app/knowledge.py   runbook rules (RAG later)
+    backend/app/main.py        FastAPI API, also serves frontend/dist
+    data/                      sample CSVs and generate_sample_data.py
+    frontend/src/              React app (App.jsx, views.jsx, ui.jsx, app.css)
+
+## Run
+
+    cd backend && uv sync
+    cd ../frontend && npm install && npm run build
+    cd ../backend && uv run uvicorn app.main:app --port 8000    # http://localhost:8000
+
+Dev mode: `npm run dev` in `frontend/` (port 5173, proxies `/api` to 8000).
+
+## Sample data conventions
+
+- Platforms: Azure AKS (`aks`), Amazon EKS (`eks`), Google GKE (`gke`), OpenShift (`ocp`).
+- Cluster names: `<platform>-<env><nn>`, for example `aks-dev01`, `eks-test01`, `ocp-prod01`.
+  More clusters increment the number: `aks-prod02`, `aks-prod03`.
+  `python data/generate_sample_data.py --prod 3 --test 2`, or `PLATFORM_COUNTS` in the script.
+- Neutral app namespaces: payments, catalog, checkout, search, orders, inventory, notifications,
+  ml-training, ray-system. System namespaces follow the platform (OpenShift uses `openshift-*`).
+- Only OpenShift clusters have etcd metrics and master nodes; AKS, EKS and GKE manage the control plane.
+- Planted problems live in `STORIES` in the generator and always fire, so triage can find them.
+- `data/as_of.txt` fixes "now" for the sample data. Delete it to use the real clock.
+
+## UI decisions
+
+- Overview: KPI cards, cluster region bars, then the top 3 triage findings. Do not single out one
+  finding in a highlight card.
+- Status is never color alone: always a marker or badge plus a word.
+- Critical counts are red, even where Adminator would use its green emphasis.
