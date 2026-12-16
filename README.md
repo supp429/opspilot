@@ -4,7 +4,7 @@ One read-only triage agent (LangGraph) plus a dashboard, fed by CSV files.
 
 ## Run
 
-Needs [uv](https://docs.astral.sh/uv/) and Node 20+.
+Needs [uv](https://docs.astral.sh/uv/) and Node 20.19+ (Vite 8).
 
     cd backend && uv sync                           # creates .venv from uv.lock
     uv run python ../data/generate_sample_data.py   # optional, regenerates sample CSVs
