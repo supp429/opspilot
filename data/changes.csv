@@ -1,0 +1,26 @@
+change_id,cluster_id,environment,type,short_description,state,risk,planned_start,planned_end,assigned_to
+CHG004024,ocp-dev-01,dev,normal,Update image registry storage config,Closed,moderate,2026-12-15 20:24:00,2026-12-15 20:54:00,Platform SRE
+CHG004023,aro-prod-01,prod,normal,Patch worker node OS image,Closed,moderate,2026-12-15 20:06:00,2026-12-15 20:36:00,Platform SRE
+CHG004025,ocp-prod-01,prod,normal,Roll out ArgoCD application set update,Closed,moderate,2026-12-15 19:18:00,2026-12-15 19:48:00,Platform SRE
+CHG004018,aro-prod-01,prod,normal,Scale machine pool,Closed,low,2026-12-15 19:00:00,2026-12-15 21:00:00,Storage Ops
+CHG004015,ocp-prod-02,prod,normal,Deploy NVIDIA GPU operator update,Scheduled,moderate,2026-12-15 15:00:00,2026-12-15 17:00:00,Security Ops
+CHG004001,ocp-dev-01,dev,normal,Patch worker node OS image,Implement,low,2026-12-15 09:00:00,2026-12-15 11:00:00,Storage Ops
+CHG004007,ocp-test-01,test,normal,Rotate ingress certificates,Scheduled,low,2026-12-15 09:00:00,2026-12-15 11:00:00,Security Ops
+CHG004022,tanzu-prod-01,prod,emergency,Rotate ingress certificates,Closed,moderate,2026-12-15 09:00:00,2026-12-15 11:00:00,Platform SRE
+CHG004016,aro-prod-01,prod,emergency,Upgrade OpenShift minor version,Closed,high,2026-12-15 01:00:00,2026-12-15 03:00:00,App Support
+CHG004003,ocp-dev-01,dev,normal,Helm release upgrade for shared monitoring stack,Scheduled,high,2026-12-14 20:00:00,2026-12-14 22:00:00,Storage Ops
+CHG004004,aro-dev-01,dev,normal,Update network policy baseline,Closed,moderate,2026-12-14 18:00:00,2026-12-14 20:00:00,Storage Ops
+CHG004017,aro-prod-01,prod,standard,Deploy NVIDIA GPU operator update,Closed,high,2026-12-14 02:00:00,2026-12-14 04:00:00,Storage Ops
+CHG004013,ocp-prod-01,prod,normal,Update network policy baseline,Scheduled,moderate,2026-12-14 00:00:00,2026-12-14 02:00:00,Network Ops
+CHG004009,aro-test-01,test,normal,Deploy NVIDIA GPU operator update,Closed,moderate,2026-12-13 08:00:00,2026-12-13 10:00:00,Platform SRE
+CHG004008,aro-test-01,test,normal,Update network policy baseline,Implement,moderate,2026-12-13 05:00:00,2026-12-13 07:00:00,Storage Ops
+CHG004010,ocp-prod-01,prod,normal,Rotate ingress certificates,Implement,moderate,2026-12-13 03:00:00,2026-12-13 05:00:00,Network Ops
+CHG004021,tanzu-prod-01,prod,standard,Increase etcd disk IOPS tier,Implement,low,2026-12-12 13:00:00,2026-12-12 15:00:00,Security Ops
+CHG004014,ocp-prod-02,prod,normal,Helm release upgrade for shared monitoring stack,Scheduled,low,2026-12-12 03:00:00,2026-12-12 05:00:00,Storage Ops
+CHG004006,ocp-test-01,test,normal,Patch worker node OS image,Closed,high,2026-12-12 02:00:00,2026-12-12 04:00:00,Storage Ops
+CHG004011,ocp-prod-01,prod,normal,Upgrade OpenShift minor version,Implement,high,2026-12-11 16:00:00,2026-12-11 18:00:00,Network Ops
+CHG004019,aro-prod-01,prod,normal,Update image registry storage config,Scheduled,high,2026-12-11 16:00:00,2026-12-11 18:00:00,Platform SRE
+CHG004012,ocp-prod-01,prod,emergency,Roll out ArgoCD application set update,Scheduled,high,2026-12-11 09:00:00,2026-12-11 11:00:00,Storage Ops
+CHG004020,tanzu-prod-01,prod,emergency,Update image registry storage config,Scheduled,high,2026-12-11 07:00:00,2026-12-11 09:00:00,Platform SRE
+CHG004002,ocp-dev-01,dev,standard,Update network policy baseline,Scheduled,moderate,2026-12-11 06:00:00,2026-12-11 08:00:00,Platform SRE
+CHG004005,aro-dev-01,dev,emergency,Rotate ingress certificates,Closed,high,2026-12-11 04:00:00,2026-12-11 06:00:00,App Support
