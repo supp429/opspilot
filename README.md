@@ -4,10 +4,14 @@ One read-only triage agent (LangGraph) plus a dashboard, fed by CSV files.
 
 ## Run
 
-    pip install fastapi uvicorn pandas langgraph langchain-anthropic
-    cd data && python generate_sample_data.py      # optional, regenerates sample CSVs
-    cd frontend && npm install && npm run build
-    cd backend && uvicorn app.main:app --port 8000  # open http://localhost:8000
+Needs [uv](https://docs.astral.sh/uv/) and Node 20+.
+
+    cd backend && uv sync                           # creates .venv from uv.lock
+    uv run python ../data/generate_sample_data.py   # optional, regenerates sample CSVs
+    cd ../frontend && npm install && npm run build
+    cd ../backend && uv run uvicorn app.main:app --port 8000   # open http://localhost:8000
+
+Add a package with `uv add <name>`. Commit both `pyproject.toml` and `uv.lock`.
 
 Dev mode with hot reload: `npm run dev` in `frontend/` (port 5173, proxies /api to 8000).
 
