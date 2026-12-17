@@ -14,8 +14,9 @@ The Phase 1 overview and the owner's approach to vibe coding:
 
 ## Week 2
 
-An explanation of the Python backend, the triage agent and the chat assistant:
+The Overview redesign, assistant integration and Python backend:
 
+- [Overview refactoring and assistant integration](week2/overview_and_assistant_summary.md)
 - [Project analysis: agent and assistant](week2/project_analysis.md)
 
 ## Adding the next week
