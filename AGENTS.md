@@ -28,6 +28,11 @@ Do not add real company names, systems, people or data.
 ## Working with the owner
 
 - Write plainly and directly. No filler, no corporate phrasing, no em-dashes.
+- Before implementing a new feature, brainstorm and discuss viable approaches with the owner.
+  Explain the main tradeoffs, including complexity, effort, maintainability and fit with the
+  approved stack. Recommend an approach and wait for agreement before starting implementation.
+  If an approach is already agreed in the conversation, proceed without asking again unless
+  the requirements materially change.
 - Ask before committing or pushing. Commit as `supp429 <supp429@users.noreply.github.com>`.
 - The repo uses SHA-256 object format. Some git tools and CI systems do not support it yet.
 - Never commit secrets (`.env`, API keys, kubeconfigs).
@@ -57,6 +62,7 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
 
 ## Layout
 
+    .agents/skills/            project coding-assistant skills; see its README.md to add one
     backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
     backend/app/agent.py       LangGraph triage agent
     backend/app/knowledge.py   runbook rules (RAG later)
