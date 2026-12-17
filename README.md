@@ -20,6 +20,7 @@ Set `ANTHROPIC_API_KEY` to have Claude write the triage findings. Without it the
 ## Layout
 
 - `.agents/skills/`: project coding-assistant workflows. See the [skills guide](.agents/skills/README.md) to add one.
+- `docs/week1/`: project brief, architecture diagram, screenshots and vibe coding approach. See the [weekly documentation index](docs/README.md); next week's material goes in `docs/week2/`.
 - `data/`: clusters, nodes, alerts, incidents, changes CSVs, plus `as_of.txt` (the "now" for sample data)
 - `backend/app/data.py`: the only place that reads CSVs. Swap it for MCP and ServiceNow calls later.
 - `backend/app/agent.py`: load_context, correlate, reason, rank

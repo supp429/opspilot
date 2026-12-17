@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OpsPilot | Project overview</title>
+  <style>
+    @font-face { font-family: Inter; src: url('../../frontend/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
+    @font-face { font-family: Inter; src: url('../../frontend/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2'); font-weight: 600; }
+    @font-face { font-family: Inter; src: url('../../frontend/node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+    @page { size: Letter; margin: 0; }
+    * { box-sizing: border-box; }
+    html { font-family: Inter, Arial, sans-serif; color: #142d43; background: #e5ebef; }
+    body { margin: 0; }
+    .page { width: 816px; height: 1056px; padding: 42px 48px 56px; background: #fff; margin: 24px auto; position: relative; break-after: page; }
+    .page:last-child { break-after: auto; }
+    .topline { display: flex; align-items: center; justify-content: space-between; height: 30px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; }
+    .brand img { width: 30px; height: 30px; }
+    .eyebrow { font-size: 9px; font-weight: 700; letter-spacing: 1.7px; color: #54716c; text-transform: uppercase; }
+    h1 { margin: 23px 0 8px; font-size: 45px; line-height: 1.08; letter-spacing: -1.8px; }
+    .tagline { margin: 0; font-size: 21px; line-height: 1.3; letter-spacing: -.5px; font-weight: 600; }
+    .lede { margin: 15px 0 0; font-size: 13px; line-height: 1.6; color: #465b6d; }
+    .pills { display: flex; gap: 7px; margin-top: 14px; }
+    .pill { background: #edf7f5; color: #245e53; border: 1px solid #cfe2dc; border-radius: 20px; padding: 5px 9px; font-size: 9px; font-weight: 600; }
+    .pill.neutral { background: #f3f6f9; border-color: #dce4eb; color: #5d6d7c; }
+    h2 { font-size: 17px; line-height: 1.25; letter-spacing: -.3px; margin: 23px 0 12px; }
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .feature { border-top: 2px solid #a7cfc4; padding-top: 10px; }
+    h3 { font-size: 12px; line-height: 1.35; margin: 0 0 5px; }
+    .feature p, .roadmap p { margin: 0; color: #526576; font-size: 11px; line-height: 1.5; }
+    figure { margin: 22px 0 0; }
+    .screen { width: 100%; display: block; border-radius: 9px; border: 1px solid #dce4eb; }
+    figcaption { display: flex; gap: 10px; font-size: 9px; line-height: 1.45; color: #5f7080; margin-top: 8px; }
+    .fig-number { color: #245e53; font-weight: 700; white-space: nowrap; }
+    .footer { position: absolute; left: 48px; right: 48px; bottom: 25px; padding-top: 9px; border-top: 1px solid #e3e9ef; display: flex; justify-content: space-between; color: #72808c; font-size: 8px; }
+    .page-title { font-size: 27px; line-height: 1.2; margin: 23px 0 8px; letter-spacing: -.7px; }
+    .intro { font-size: 12px; line-height: 1.5; color: #526576; margin: 0; }
+    .architecture { display: block; width: 100%; margin-top: 19px; }
+    .example { margin-top: 15px; }
+    .example h2 { margin: 0 0 9px; font-size: 14px; }
+    .example figure { margin: 0; }
+    .roadmap-title { display: flex; align-items: baseline; justify-content: space-between; margin-top: 20px; }
+    .roadmap-title h2 { margin: 0 0 11px; }
+    .roadmap { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+    .step { display: grid; grid-template-columns: 22px 1fr; gap: 9px; }
+    .step-number { width: 22px; height: 22px; border-radius: 6px; background: #edf7f5; color: #245e53; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+    .step h3 { margin-bottom: 3px; }
+    .goal { margin-top: 16px; padding: 13px 16px; border-radius: 9px; color: #fff; background: #142d43; }
+    .goal .eyebrow { color: #8cd7c5; font-size: 8px; }
+    .goal p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
+    .iteration-loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin: 20px 0 21px; }
+    .iteration-loop div { position: relative; border: 1px solid #cfe2dc; background: #edf7f5; border-radius: 8px; padding: 10px 7px; text-align: center; color: #245e53; font-size: 11px; font-weight: 700; }
+    .iteration-loop div:not(:last-child)::after { content: '→'; position: absolute; right: -15px; color: #758598; }
+    .approach-section { margin-top: 18px; }
+    .approach-section h2 { margin: 0 0 7px; }
+    .approach-section > p { margin: 0; color: #465b6d; font-size: 13px; line-height: 1.6; }
+    .theme-path { display: flex; align-items: center; gap: 11px; margin-top: 11px; color: #54716c; font-size: 10px; font-weight: 600; }
+    .theme-path span { padding: 6px 9px; border-radius: 6px; background: #f3f6f9; }
+    .instruction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 15px; margin-top: 10px; }
+    .instruction { margin: 0; padding: 11px 13px; border-left: 3px solid #91bfb5; background: #f3f6f9; border-radius: 0 7px 7px 0; }
+    .instruction .eyebrow { font-size: 8px; letter-spacing: 1px; }
+    .instruction p { margin: 5px 0 0; color: #263f52; font-size: 12px; line-height: 1.5; }
+    .approach-section > .source-note { margin: 7px 0 0; color: #72808c; font-size: 9px; }
+    .quality-note { margin-top: 18px; padding: 13px 15px; border: 1px solid #cfe2dc; border-radius: 9px; background: #edf7f5; }
+    .quality-note h2 { margin: 0 0 6px; font-size: 14px; }
+    .quality-note p { margin: 0; color: #465b6d; font-size: 12px; line-height: 1.55; }
+    .quality-counts { margin-top: 9px; color: #245e53; font-size: 10px; font-weight: 700; }
+    @media print { html { background: #fff; } .page { margin: 0; } body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <section class="page" aria-label="OpsPilot overview and current features">
+    <div class="topline"><div class="brand"><img src="../../frontend/public/logo.svg" alt="">OpsPilot</div><span class="eyebrow">Project brief · Phase 1</span></div>
+    <h1>OpsPilot</h1>
+    <p class="tagline">A platform SRE copilot for Kubernetes &amp; OpenShift</p>
+    <p class="lede">OpsPilot is a site reliability engineering (SRE) assistant that brings cluster health, active alerts, incidents and triage findings into one workspace. It helps platform teams understand likely causes and choose the next safe action across development, test and production. Today, it analyzes invented CSV snapshots and does not execute cluster changes.</p>
+    <div class="pills"><span class="pill">Read-only prototype</span><span class="pill neutral">Invented sample data</span><span class="pill neutral">AKS · EKS · GKE · OpenShift</span></div>
+
+    <h2>What it does today</h2>
+    <div class="features">
+      <div class="feature"><h3>See platform health</h3><p>Review cluster status, critical alerts, open incidents and nodes not ready. Filter by environment and drill into cluster alerts.</p></div>
+      <div class="feature"><h3>Turn alerts into findings</h3><p>Group alerts by cluster and timing, link incidents and recent changes, then rank issues by severity and environment.</p></div>
+      <div class="feature"><h3>Guide the investigation</h3><p>Read likely causes, impact, confidence and suggested next steps. Distinguish firing from acknowledged alerts.</p></div>
+    </div>
+
+    <figure>
+      <img class="screen" src="screenshots/overview.png" alt="OpsPilot overview showing production cluster health, key metrics and cluster status.">
+      <figcaption><span class="fig-number">01 / OVERVIEW</span><span>Production environment, using the bundled sample data. Status labels accompany color, and the dashboard supports light and dark themes.</span></figcaption>
+    </figure>
+
+    <div class="footer"><span>Personal training capstone · All operational data is invented</span><span>OpsPilot / 01</span></div>
+  </section>
+
+  <section class="page" aria-label="Architecture and end goal">
+    <div class="topline"><div class="brand"><img src="../../frontend/public/logo.svg" alt="">OpsPilot</div><span class="eyebrow">Architecture &amp; direction</span></div>
+    <h2 class="page-title">From signals to a safe next step</h2>
+    <p class="intro">A single read-only triage agent today. A coordinated platform SRE workflow is the end goal.</p>
+    <img class="architecture" src="architecture.svg" alt="Sample CSVs feed FastAPI and a LangGraph triage agent, which produces ranked findings for a React dashboard and operator review.">
+
+    <div class="example">
+      <h2>Example: turning an alert group into an investigation</h2>
+      <figure>
+        <img class="screen" src="screenshots/triage.png" alt="A triage finding for the sample OpenShift production cluster, showing likely cause, impact and diagnostic next steps.">
+        <figcaption><span class="fig-number">02 / TRIAGE</span><span>The sample OpenShift scenario links etcd latency, API errors and workload symptoms. This screenshot uses the rules-based engine; its cause is a hypothesis for operator review.</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="roadmap-title"><h2>Where it goes next</h2><span class="eyebrow">Planned capabilities</span></div>
+    <div class="roadmap">
+      <div class="step"><span class="step-number">2</span><div><h3>Live cluster context</h3><p>Read Kubernetes and OpenShift data through a Model Context Protocol (MCP) server.</p></div></div>
+      <div class="step"><span class="step-number">3</span><div><h3>Environment-aware knowledge</h3><p>Retrieve relevant runbooks and past incidents with retrieval-augmented generation (RAG).</p></div></div>
+      <div class="step"><span class="step-number">4</span><div><h3>ServiceNow integration</h3><p>Connect incident and change workflows, with human approval before any write.</p></div></div>
+      <div class="step"><span class="step-number">5</span><div><h3>Specialist agents</h3><p>Add remediation, change-risk and capacity agents coordinated by a supervisor.</p></div></div>
+    </div>
+    <div class="goal"><span class="eyebrow">End goal</span><p>Continuously monitor, triage and help resolve platform issues, with environment-specific knowledge and human approval before changes are executed.</p></div>
+    <div class="footer"><span>Phase 1 screenshots · UI based on Adminator by Colorlib (MIT)</span><span>OpsPilot / 02</span></div>
+  </section>
+
+  <section class="page" aria-label="My approach to vibe coding OpsPilot">
+    <div class="topline"><div class="brand"><img src="../../frontend/public/logo.svg" alt="">OpsPilot</div><span class="eyebrow">My vibe coding approach</span></div>
+    <h2 class="page-title">Product ownership, one iteration at a time</h2>
+    <p class="lede">I use AI as a development partner while I act as product owner. I define the SRE outcomes, discuss tradeoffs, review working software and refine the next increment. Accepted decisions become project instructions so later work follows the same direction.</p>
+
+    <div class="iteration-loop" aria-label="The development cycle: define, discuss, build, review, refine"><div>Define</div><div>Discuss</div><div>Build</div><div>Review</div><div>Refine</div></div>
+
+    <div class="approach-section">
+      <h2>Choosing a frontend with room to grow</h2>
+      <p>I chose React with Vite and Node.js tooling instead of Streamlit for a feature-rich frontend. I wanted direct control over reusable components, navigation, environment filters, interactive charts, tables and light/dark themes. I accepted more frontend setup to support that operator experience. Node.js runs the frontend development and build tools; Python/FastAPI remains the backend.</p>
+    </div>
+
+    <div class="approach-section">
+      <h2>Narrowing the UI theme through iteration</h2>
+      <p>I used successive UI reviews to narrow the visual direction and layout. The early dashboard used custom Tailwind styling; the selected theme is Adminator by Colorlib. The final instructions make the choices concrete: KPI cards, cluster region bars, then the top three triage findings; explicit status labels; red critical counts; and support for both light and dark modes.</p>
+      <div class="theme-path" aria-label="UI evolution"><span>Custom styling</span>→<span>Review and refine</span>→<span>Adminator theme</span></div>
+    </div>
+
+    <div class="approach-section">
+      <h2>Project instructions that guide the AI</h2>
+      <div class="instruction-grid">
+        <blockquote class="instruction"><span class="eyebrow">Discuss before building</span><p>“Before implementing a new feature, brainstorm and discuss viable approaches with the owner.”</p></blockquote>
+        <blockquote class="instruction"><span class="eyebrow">Grow in small steps</span><p>“Build gradually. Start with one basic agent and grow to the full multi-agent system.”</p></blockquote>
+        <blockquote class="instruction"><span class="eyebrow">Keep tool choices deliberate</span><p>“Recommend tools and get the owner's approval before using or adding them.”</p></blockquote>
+        <blockquote class="instruction"><span class="eyebrow">Make status understandable</span><p>“Status is never color alone: always a marker or badge plus a word.”</p></blockquote>
+      </div>
+      <p class="source-note">Excerpts from AGENTS.md: Working with the owner, Owner's requirements and UI decisions.</p>
+    </div>
+
+    <div class="quality-note">
+      <h2>Validate each increment before publishing</h2>
+      <p>The recent reliability pass addressed stale triage results, environment-switch races, alert status labels and file-serving boundaries. I reviewed the findings, approved the fixes and requested regression checks before committing and pushing. The agent stays read-only until a later phase adds writes with human approval.</p>
+      <div class="quality-counts">15 backend tests passed · 10 frontend tests passed · Production build passed</div>
+    </div>
+    <div class="footer"><span>Personal training capstone · Instructions and UI evolution recorded in the repository</span><span>OpsPilot / 03</span></div>
+  </section>
+</body>
+</html>

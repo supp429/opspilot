@@ -63,12 +63,17 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
 ## Layout
 
     .agents/skills/            project coding-assistant skills; see its README.md to add one
+    docs/week<n>/             weekly project briefs and sources, maintained on the docs branch
     backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
     backend/app/agent.py       LangGraph triage agent
     backend/app/knowledge.py   runbook rules (RAG later)
     backend/app/main.py        FastAPI API, also serves frontend/dist
     data/                      sample CSVs and generate_sample_data.py
     frontend/src/              React app (App.jsx, views.jsx, ui.jsx, app.css)
+
+Weekly documentation starts in `docs/week1/`; next week's material goes in `docs/week2/`.
+Keep PDFs, screenshots, diagrams and editable sources together for each week, and update
+`docs/README.md` when a new week is added. Preserve previous weeks as progress snapshots.
 
 ## Run
 
