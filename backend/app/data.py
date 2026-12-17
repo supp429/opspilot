@@ -1,5 +1,6 @@
 """CSV data layer. Swap this module for live MCP / ServiceNow calls in later phases."""
 import os
+from hashlib import sha256
 from datetime import datetime
 from pathlib import Path
 
@@ -7,6 +8,17 @@ import pandas as pd
 
 DATA_DIR = Path(os.environ.get("SRE_DATA_DIR", Path(__file__).resolve().parents[2] / "data"))
 ENVS = ["prod", "test", "dev"]
+
+
+def triage_revision() -> str:
+    """Fingerprint every file used by triage, including the optional sample clock."""
+    digest = sha256()
+    for name in ("alerts.csv", "incidents.csv", "changes.csv", "as_of.txt"):
+        path = DATA_DIR / name
+        content = path.read_bytes() if name != "as_of.txt" or path.exists() else b"live-clock"
+        digest.update(name.encode())
+        digest.update(sha256(content).digest())
+    return digest.hexdigest()
 
 
 def as_of() -> datetime:

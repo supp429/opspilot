@@ -1,6 +1,7 @@
 import { Bell, ChevronRight, LayoutDashboard, Moon, Play, RefreshCw, Sparkles, Sun, Ticket } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api.js'
+import { createDashboardLoader } from './dashboard.js'
 import { ActivityChart, AlertsTable, Clusters, IncidentsTable, KpiGrid, Triage } from './views.jsx'
 
 const SECTIONS = [
@@ -14,34 +15,31 @@ export default function App() {
   const [view, setView] = useState('overview')
   const [env, setEnv] = useState('all')
   const [cluster, setCluster] = useState(null)
-  const [ov, setOv] = useState(null)
-  const [alerts, setAlerts] = useState([])
-  const [incidents, setIncidents] = useState([])
-  const [triage, setTriage] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
+  const [dashboard, setDashboard] = useState(null)
+  const [loader] = useState(() => createDashboardLoader(api, setDashboard))
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
+
+  const current = dashboard?.env === env ? dashboard : null
+  const ov = current?.data?.overview
+  const alerts = current?.data?.alerts ?? []
+  const incidents = current?.data?.incidents ?? []
+  const triage = current?.data?.triage
+  const busy = current?.loading ?? true
+  const error = current?.error
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     try { localStorage.setItem('opspilot-theme', theme) } catch { /* storage unavailable */ }
   }, [theme])
 
-  const load = useCallback(async () => {
-    try {
-      setError(null)
-      const [o, a, i, t] = await Promise.all([api.overview(env), api.alerts(env), api.incidents(env), api.triage(env)])
-      setOv(o); setAlerts(a); setIncidents(i); setTriage(t)
-    } catch (e) { setError(e.message) }
-  }, [env])
-
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    loader.load(env)
+    return loader.cancel
+  }, [env, loader])
   useEffect(() => { setCluster(null) }, [env])
 
-  const runTriage = async () => {
-    setBusy(true)
-    try { setTriage(await api.runTriage(env)) } catch (e) { setError(e.message) } finally { setBusy(false) }
-  }
+  const load = () => loader.load(env)
+  const runTriage = () => loader.load(env, { runTriage: true })
 
   const counts = { alerts: alerts.length, incidents: incidents.length }
   const shownAlerts = cluster ? alerts.filter((a) => a.cluster_id === cluster) : alerts
@@ -53,13 +51,13 @@ export default function App() {
     overview: k && (k.critical > 0 ? <><span className="accent">{k.critical} of {k.clusters}</span> clusters need attention</>
       : k.degraded > 0 ? <><span className="accent">{k.degraded} of {k.clusters}</span> clusters degraded</> : <>All clusters <span className="accent">healthy</span></>),
     triage: <>Triage <span className="accent">findings</span></>,
-    alerts: cluster ? <>Alerts for <span className="accent">{cluster}</span></> : <>Firing <span className="accent">alerts</span></>,
+    alerts: cluster ? <>Active alerts for <span className="accent">{cluster}</span></> : <>Active <span className="accent">alerts</span></>,
     incidents: <>Open <span className="accent">incidents</span></>,
   }[view]
   const sub = {
     overview: k && <>There are <span className="crit">{k.critical_alerts} critical alerts</span>, {k.open_incidents} open incidents ({k.p1_p2_incidents} at P1 or P2) and {k.nodes_not_ready} nodes not ready.</>,
     triage: triage?.summary,
-    alerts: 'Everything currently firing across the selected environment.',
+    alerts: 'Firing and acknowledged alerts across the selected environment.',
     incidents: 'Open incidents from ServiceNow data, highest priority first.',
   }[view]
 
@@ -118,18 +116,19 @@ export default function App() {
         <main className="content">
           <section className="hero">
             <div className="hero-text">
-              <div className="dash-meta"><span className="eyebrow">{asOf ? `Data as of ${asOf.replace('T', ' · ').slice(0, 18)}` : 'Loading'}</span></div>
+              <div className="dash-meta"><span className="eyebrow">{asOf ? `Data as of ${asOf.replace('T', ' · ').slice(0, 18)}` : busy ? 'Loading' : 'Data unavailable'}</span></div>
               <h1 className="hero-title">{title}</h1>
               {sub && <p className="hero-sub">{sub}</p>}
             </div>
             <div className="hero-actions">
               {cluster && <button type="button" className="btn btn--ghost" onClick={() => setCluster(null)}>Clear {cluster}</button>}
-              <button type="button" className="btn btn--ghost" onClick={load}><RefreshCw size={16} />Reload CSVs</button>
-              {(view === 'overview' || view === 'triage') && <button type="button" className="btn btn--primary" onClick={runTriage} disabled={busy}><Play size={16} />{busy ? 'Running…' : 'Run triage'}</button>}
+              <button type="button" className="btn btn--ghost" onClick={load} disabled={busy}><RefreshCw size={16} />Reload CSVs</button>
+              {(view === 'overview' || view === 'triage') && <button type="button" className="btn btn--primary" onClick={runTriage} disabled={busy}><Play size={16} />{current?.runningTriage ? 'Running…' : 'Run triage'}</button>}
             </div>
           </section>
 
-          {error && <p className="error-note">Could not load data ({error}). Is the backend running on port 8000?</p>}
+          {busy && <p className="empty-note" role="status">{current?.runningTriage ? 'Running triage and refreshing dashboard…' : 'Loading dashboard…'}</p>}
+          {error && <p className="error-note" role="alert">Could not load data: {error} Use Reload CSVs to try again.</p>}
 
           {ov && (
             <div className="grid">

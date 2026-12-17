@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { api } from './api.js'
+
+test('API requests forward cancellation signals, including POST triage runs', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options })
+    return new Response('{}', { status: 200 })
+  })
+  const { signal } = new AbortController()
+  for (const method of ['overview', 'alerts', 'incidents', 'triage', 'runTriage']) {
+    await api[method]('dev', signal)
+  }
+  assert.ok(calls.every((call) => call.options.signal === signal))
+  assert.equal(calls.at(-1).options.method, 'POST')
+  assert.equal(calls.at(-1).url, '/api/triage/run?env=dev')
+})
+
+test('API errors preserve actionable backend messages', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(
+    JSON.stringify({ detail: 'Data changed during triage. Reload CSVs and try again.' }), { status: 409 },
+  ))
+  await assert.rejects(api.triage('prod'), /Data changed during triage/)
+})
+
+test('non-JSON errors still report the failed request', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('Unavailable', { status: 503 }))
+  await assert.rejects(api.overview('prod'), /503 \/api\/overview\?env=prod/)
+})

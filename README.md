@@ -23,7 +23,7 @@ Set `ANTHROPIC_API_KEY` to have Claude write the triage findings. Without it the
 - `backend/app/data.py`: the only place that reads CSVs. Swap it for MCP and ServiceNow calls later.
 - `backend/app/agent.py`: load_context, correlate, reason, rank
 - `backend/app/knowledge.py`: runbook rules now, RAG in phase 3
-- `frontend/src`: React, Vite, Tailwind, Recharts
+- `frontend/src`: React, Vite, Adminator, Recharts
 
 ## Sample data
 
@@ -35,14 +35,29 @@ For more, the number at the end goes up:
 
 Per-platform counts can be set in `PLATFORM_COUNTS` at the top of the script.
 
-## Using your real exports
+## Refreshing sample data
 
-Keep the column names in the sample CSVs, replace the files, click Reload CSVs. Delete `as_of.txt` to use the current clock.
+Keep the column names when updating the invented sample CSVs, then click Reload CSVs. Changed triage
+inputs automatically invalidate cached findings. Unchanged results are reused for up to 60 seconds;
+Run triage always performs a fresh analysis and reloads the dashboard. Delete `as_of.txt` to use the
+current clock. If files change during analysis, reload again after the update finishes.
+
+The Active alerts view includes firing and acknowledged alerts, with a status badge on each row.
+Overview alert KPIs, cluster status and triage use firing alerts only. Switching environments clears
+the previous results while the new data loads.
+
+## Checks
+
+    cd backend && uv run python -m unittest discover -s tests -v
+    cd ../frontend && npm test && npm run build
+
+Backend tests use temporary sample files and disable Claude calls. Frontend tests use Node's
+built-in runner to check request cancellation, late responses and error recovery.
 
 ## Roadmap
 
 1. Triage agent on CSV (this)
 2. Live data through the Kubernetes/OpenShift MCP server, read-only
-3. RAG over company runbooks and past incidents
+3. RAG over environment-specific sample runbooks and past incidents
 4. ServiceNow incident and change integration, with approval before any write
 5. More agents (remediation, change-risk, capacity) with a supervisor

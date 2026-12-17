@@ -117,7 +117,7 @@ export function Triage({ triage, limit, onMore }) {
 export function ActivityChart({ data }) {
   const tick = { fill: 'var(--t-light)', fontSize: 11 }
   return (
-    <Card eyebrow="Activity" title="Last 12 hours" caption="Alerts fired per hour, by severity"
+    <Card eyebrow="Activity" title="Last 12 hours" caption="Currently firing alerts by start hour and severity"
       action={<div className="sev" style={{ gap: 14, fontSize: 12, color: 'var(--t-muted)' }}>{['critical', 'warning', 'info'].map((s) => <Sev key={s} meta={SEV[s]} />)}</div>}>
       <div className="chart-box">
         <ResponsiveContainer>
@@ -136,14 +136,17 @@ export function ActivityChart({ data }) {
 }
 
 export function AlertsTable({ rows, asOf }) {
+  const firing = rows.filter((a) => a.status === 'firing').length
+  const acknowledged = rows.filter((a) => a.status === 'acknowledged').length
   return (
-    <Card eyebrow="Monitoring" title="Firing alerts" caption={`${rows.length} alerts, newest first`}>
+    <Card eyebrow="Monitoring" title="Active alerts" caption={`${rows.length} active · ${firing} firing · ${acknowledged} acknowledged · newest first`}>
       <div style={{ overflowX: 'auto' }}>
         <table className="table">
-          <thead><tr><th scope="col">Severity</th><th scope="col">Alert</th><th scope="col">Cluster</th><th scope="col">Namespace</th><th scope="col" style={{ textAlign: 'end' }}>Fired</th></tr></thead>
+          <thead><tr><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Alert</th><th scope="col">Cluster</th><th scope="col">Namespace</th><th scope="col" style={{ textAlign: 'end' }}>Fired</th></tr></thead>
           <tbody>{rows.map((a) => (
             <tr key={a.alert_id}>
               <td><Sev meta={SEV[a.severity]} /></td>
+              <td><Badge kind={a.status === 'firing' ? 'warning' : 'info'}>{a.status === 'firing' ? 'Firing' : 'Acknowledged'}</Badge></td>
               <td className="cell-name">{a.alertname}<div className="cell-sub">{a.summary}</div></td>
               <td className="cell-mono" style={{ whiteSpace: 'nowrap' }}>{a.cluster_id}</td>
               <td className="cell-mono">{a.namespace}</td>

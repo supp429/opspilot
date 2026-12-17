@@ -90,3 +90,18 @@ Dev mode: `npm run dev` in `frontend/` (port 5173, proxies `/api` to 8000).
   finding in a highlight card.
 - Status is never color alone: always a marker or badge plus a word.
 - Critical counts are red, even where Adminator would use its green emphasis.
+- The alerts view shows **Active alerts**: firing and acknowledged, with an explicit status badge.
+  Overview alert KPIs, cluster status and triage continue to use firing alerts only.
+- Environment switches and reloads hide old dashboard data while loading. Superseded requests
+  are cancelled and cannot update the selected environment.
+
+## Data refresh and checks
+
+- Triage caches results per environment for up to 60 seconds. Changes to alerts, incidents,
+  changes or `as_of.txt` invalidate the cache immediately on the next request. Run triage always
+  bypasses the cache and refreshes the dashboard. If source files change during analysis, the API
+  asks the user to reload instead of returning potentially inconsistent findings.
+- Backend regression checks: `cd backend && uv run python -m unittest discover -s tests -v`.
+  Tests use temporary sample data and disable Claude calls.
+- Frontend regression checks: `cd frontend && npm test`. Uses Node's built-in test runner.
+- Build check: `cd frontend && npm run build`.

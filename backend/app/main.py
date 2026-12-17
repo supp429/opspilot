@@ -1,6 +1,10 @@
+from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
+from time import monotonic
+from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -11,7 +15,19 @@ from .agent import run_triage
 app = FastAPI(title="OpsPilot", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-_triage_cache: dict[str, dict] = {}
+Environment = Literal["all", "prod", "test", "dev"]
+TRIAGE_CACHE_SECONDS = 60
+
+
+@dataclass
+class CachedTriage:
+    revision: str
+    created_at: float
+    result: dict
+
+
+_triage_cache: dict[str, CachedTriage] = {}
+_triage_locks = {env: Lock() for env in ("all", *data.ENVS)}
 
 
 def _cluster_status(row, alerts_df) -> str:
@@ -29,7 +45,7 @@ def health():
 
 
 @app.get("/api/overview")
-def overview(env: str = "all"):
+def overview(env: Environment = "all"):
     now = data.as_of()
     cl = data.for_env(data.clusters(), env).copy()
     al = data.for_env(data.alerts(), env)
@@ -69,9 +85,9 @@ def overview(env: str = "all"):
 
 
 @app.get("/api/alerts")
-def alerts(env: str = "all", cluster: str | None = None, severity: str | None = None):
+def alerts(env: Environment = "all", cluster: str | None = None, severity: str | None = None):
     df = data.for_env(data.alerts(), env)
-    df = df[df["status"] != "resolved"]
+    df = df[df["status"].isin(["firing", "acknowledged"])]
     if cluster:
         df = df[df["cluster_id"] == cluster]
     if severity:
@@ -80,7 +96,7 @@ def alerts(env: str = "all", cluster: str | None = None, severity: str | None = 
 
 
 @app.get("/api/incidents")
-def incidents(env: str = "all", include_closed: bool = False):
+def incidents(env: Environment = "all", include_closed: bool = False):
     df = data.for_env(data.incidents(), env)
     if not include_closed:
         df = df[~df["state"].isin(["Resolved", "Closed"])]
@@ -88,7 +104,7 @@ def incidents(env: str = "all", include_closed: bool = False):
 
 
 @app.get("/api/changes")
-def changes(env: str = "all"):
+def changes(env: Environment = "all"):
     return data.records(data.for_env(data.changes(), env).head(30))
 
 
@@ -98,25 +114,53 @@ def nodes(cluster: str):
     return data.records(df[df["cluster_id"] == cluster])
 
 
+def _get_triage(env: Environment, *, force: bool = False) -> dict:
+    # Serialize runs for the same environment so a late run cannot overwrite a newer one.
+    with _triage_locks[env]:
+        revision = data.triage_revision()
+        cached = _triage_cache.get(env)
+        if not force and cached and cached.revision == revision and monotonic() - cached.created_at < TRIAGE_CACHE_SECONDS:
+            return cached.result
+
+        result = run_triage(env)
+        if data.triage_revision() != revision:
+            _triage_cache.pop(env, None)
+            raise HTTPException(status_code=409, detail="Data changed during triage. Reload CSVs and try again.")
+        _triage_cache[env] = CachedTriage(revision, monotonic(), result)
+        return result
+
+
 @app.get("/api/triage")
-def triage(env: str = "all"):
-    if env not in _triage_cache:
-        _triage_cache[env] = run_triage(env)
-    return _triage_cache[env]
+def triage(env: Environment = "all"):
+    return _get_triage(env)
 
 
 @app.post("/api/triage/run")
-def triage_run(env: str = "all"):
-    _triage_cache[env] = run_triage(env)
-    return _triage_cache[env]
+def triage_run(env: Environment = "all"):
+    return _get_triage(env, force=True)
 
 
 # Serve the built frontend when present
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+def spa(path: str):
+    if path == "api" or path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not found")
+    root = DIST.resolve()
+    try:
+        candidate = (root / path).resolve()
+        if not candidate.is_relative_to(root):
+            raise HTTPException(status_code=404, detail="Not found")
+        if not candidate.is_file():
+            candidate = (root / "index.html").resolve()
+        if not candidate.is_relative_to(root) or not candidate.is_file():
+            raise HTTPException(status_code=404, detail="Not found")
+    except (OSError, RuntimeError, ValueError):
+        raise HTTPException(status_code=404, detail="Not found") from None
+    return FileResponse(candidate)
+
+
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
-
-    @app.get("/{path:path}")
-    def spa(path: str):
-        f = DIST / path
-        return FileResponse(f if f.is_file() else DIST / "index.html")
+    app.add_api_route("/{path:path}", spa, methods=["GET"], include_in_schema=False)

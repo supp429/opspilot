@@ -1,13 +1,16 @@
 const j = async (url, opts) => {
   const r = await fetch(url, opts)
-  if (!r.ok) throw new Error(`${r.status} ${url}`)
+  if (!r.ok) {
+    const body = await r.json().catch(() => null)
+    throw new Error(typeof body?.detail === 'string' ? body.detail : `${r.status} ${url}`)
+  }
   return r.json()
 }
 export const api = {
-  overview: (env) => j(`/api/overview?env=${env}`),
-  alerts: (env) => j(`/api/alerts?env=${env}`),
-  incidents: (env) => j(`/api/incidents?env=${env}`),
-  changes: (env) => j(`/api/changes?env=${env}`),
-  triage: (env) => j(`/api/triage?env=${env}`),
-  runTriage: (env) => j(`/api/triage/run?env=${env}`, { method: 'POST' }),
+  overview: (env, signal) => j(`/api/overview?env=${env}`, { signal }),
+  alerts: (env, signal) => j(`/api/alerts?env=${env}`, { signal }),
+  incidents: (env, signal) => j(`/api/incidents?env=${env}`, { signal }),
+  changes: (env, signal) => j(`/api/changes?env=${env}`, { signal }),
+  triage: (env, signal) => j(`/api/triage?env=${env}`, { signal }),
+  runTriage: (env, signal) => j(`/api/triage/run?env=${env}`, { method: 'POST', signal }),
 }
