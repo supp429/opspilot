@@ -1,8 +1,14 @@
 /* OpsPilot additions. Everything else comes from the vendored Adminator styles
    and uses its tokens, so light and dark mode both work. */
 
-.brand-logo.opspilot { background: transparent; box-shadow: none; padding: 0; }
-.brand-logo.opspilot img { width: 100%; height: 100%; display: block; }
+.opspilot-brand { gap: 12px; text-decoration: none; }
+.brand-logo.opspilot { width: 38px; height: 38px; flex: none; padding: 3px; border: 1px solid var(--border); border-radius: 11px; color: var(--primary); background: var(--primary-soft); box-shadow: none; transition: border-color 160ms ease; }
+.brand-mark { display: block; width: 100%; height: 100%; background: currentColor; mask: url('/logo.svg') center / contain no-repeat; }
+.opspilot-brand:hover .brand-logo { border-color: var(--primary); }
+.opspilot-brand .brand-name { display: block; font-size: 21px; line-height: 1.15; letter-spacing: -.035em; }
+.brand-accent { color: var(--primary); }
+.opspilot-brand .brand-tag { display: block; margin-top: 4px; font-family: var(--font-body); font-size: 11px; font-weight: 500; line-height: 1.3; letter-spacing: .025em; color: var(--t-muted); }
+.brand--compact { display: none; }
 
 .env-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); }
 .env-switch button { border: 0; background: transparent; color: var(--t-muted); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
@@ -34,3 +40,132 @@
 .hero-sub .crit { color: var(--danger); font-weight: 600; }
 .sev > .marker { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .finding-block ol { list-style: decimal; }
+
+/* Overview and assistant share Adminator's light/dark tokens. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.critical-text { color: var(--danger); }
+.table-scroll { overflow-x: auto; position: relative; }
+.text-action, .cluster-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--primary); font: inherit; font-size: 12px; cursor: pointer; padding: 0; text-align: start; }
+.text-action:hover, .cluster-link:hover { text-decoration: underline; }
+.cluster-link { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; }
+.card-footnote { font-size: 12px; color: var(--t-muted); margin-top: 16px; }
+.overview-health { grid-column: span 3; min-width: 0; }
+.overview-incidents { grid-column: span 4; min-width: 0; }
+.overview-attention { grid-column: span 5; min-width: 0; display: flex; flex-direction: column; }
+.overview-health .card-head, .overview-incidents .card-head, .overview-attention .card-head { margin-bottom: 18px; }
+.overview-attention .card-head { flex-wrap: wrap; gap: 12px; }
+.health-graphic { display: flex; align-items: center; flex-direction: column; gap: 20px; }
+.health-ring { width: 144px; height: 144px; border-radius: 50%; padding: 10px; flex: none; }
+.health-ring > div { border-radius: 50%; background: var(--bg-card); width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.health-ring strong { font-size: 38px; line-height: 1.2; font-weight: 600; color: var(--t-base); }
+.health-ring span { font-size: 11px; color: var(--t-muted); }
+.health-legend { width: 100%; display: grid; gap: 8px; }
+.health-legend > div { display: flex; justify-content: space-between; font-size: 13px; }
+.incident-total { display: flex; gap: 12px; align-items: baseline; margin-bottom: 12px; }
+.incident-total > strong { font-size: 36px; line-height: 1; font-weight: 600; }
+.incident-total > span { font-size: 12px; color: var(--t-muted); }
+.incident-preview { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; }
+.incident-preview li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.incident-preview button { background: none; border: none; text-align: start; padding: 0; color: var(--t-base); font: inherit; font-size: 13px; cursor: pointer; }
+.incident-preview button:hover > span { color: var(--primary); }
+.incident-preview small { display: block; color: var(--t-muted); font-size: 10px; margin-top: 5px; }
+.attention-controls { display: flex; gap: 5px; align-items: center; margin-left: auto; }
+.attention-controls .icon-btn { width: 28px; height: 28px; }
+.attention-controls > span { color: var(--t-muted); font-size: 11px; min-width: 35px; text-align: center; }
+.attention-scope { margin-bottom: 16px; }
+.attention-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.attention-body { flex: 1; min-height: 180px; }
+.attention-body h3 { font-size: 19px; line-height: 1.4; font-weight: 600; margin: 14px 0 10px; }
+.attention-body p { font-size: 13px; line-height: 1.65; color: var(--t-muted); }
+.attention-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--border-soft); padding-top: 14px; margin: 18px 0 12px; }
+.attention-footer .card-action { gap: 6px; }
+.cluster-table { min-width: 690px; }
+.cluster-table td { vertical-align: middle; }
+.cluster-table th { white-space: nowrap; }
+.cve-notice { font-size: 12px; line-height: 1.7; color: var(--t-muted); padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--bg-hover); }
+.cve-notice a { color: var(--primary); text-decoration: underline; }
+.cve-item { display: grid; grid-template-columns: 160px minmax(0, 1fr) 160px; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--border-soft); align-items: start; }
+.cve-heading { display: grid; gap: 10px; font-size: 12px; }
+.cve-heading a { color: var(--primary); }
+.cve-item h3 { font-size: 13px; line-height: 1.5; font-weight: 600; margin: 0; }
+.cve-step { font-size: 12px; line-height: 1.6; color: var(--t-muted); margin-top: 8px; }
+.cve-triage { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.finding-ask { margin-top: 10px; }
+
+.assistant-launcher { display: grid; grid-template-columns: 1fr minmax(260px, .8fr); gap: 12px 28px; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; background: linear-gradient(105deg, var(--primary-soft), var(--bg-card) 65%); }
+.assistant-intro { display: flex; align-items: center; gap: 14px; }
+.assistant-symbol { background: var(--primary-soft); border: 1px solid var(--border); color: var(--primary); width: 44px; height: 44px; border-radius: 12px; display: inline-flex; justify-content: center; align-items: center; flex: none; }
+.assistant-intro h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.assistant-intro p { font-size: 12px; color: var(--t-muted); }
+.assistant-launcher form { display: flex; gap: 8px; align-items: center; }
+.assistant-launcher input { width: 100%; min-width: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px; padding: 12px; font: inherit; font-size: 13px; color: var(--t-base); }
+.assistant-launcher .btn { padding: 11px; }
+.prompt-links { display: flex; flex-wrap: wrap; gap: 14px; grid-column: 1 / -1; margin-left: 58px; }
+.prompt-links button { font: inherit; font-size: 11px; padding: 0; border: 0; background: none; color: var(--primary); cursor: pointer; }
+.prompt-links button:hover { text-decoration: underline; }
+.assistant-card { padding: 24px; }
+.chat-toolbar, .chat-identity, .chat-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.chat-toolbar { justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid var(--border-soft); }
+.chat-identity { font-size: 14px; }
+.chat-identity > svg { color: var(--primary); }
+.chat-scope label { font-size: 11px; font-weight: 600; color: var(--t-muted); }
+.chat-scope select { background: var(--bg-card); border: 1px solid var(--border); border-radius: 7px; color: var(--t-base); padding: 7px; font: inherit; font-size: 12px; max-width: 185px; }
+.chat-transcript { min-height: 300px; max-height: 580px; overflow-y: auto; padding: 24px 8px; overscroll-behavior: contain; }
+.chat-welcome { max-width: 620px; margin: 32px auto; text-align: center; }
+.chat-welcome h2 { font-size: 24px; font-weight: 600; margin: 18px 0 12px; }
+.chat-welcome p { font-size: 14px; line-height: 1.7; color: var(--t-muted); }
+.chat-prompts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 26px; }
+.chat-prompts button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; font: inherit; font-size: 12px; color: var(--t-base); background: var(--bg-hover); border: 1px solid var(--border); border-radius: 9px; padding: 14px; cursor: pointer; }
+.chat-prompts button:hover { border-color: var(--primary); }
+.chat-message { max-width: 850px; margin-bottom: 26px; padding: 0 12px; }
+.chat-message.user { background: var(--primary-soft); padding: 16px 20px; border-radius: 12px; margin-left: auto; width: fit-content; max-width: 85%; }
+.chat-message-label { font-weight: 600; font-size: 12px; margin-bottom: 10px; }
+.chat-message-label > span { display: block; font-size: 10px; color: var(--t-muted); font-weight: 400; margin-top: 5px; }
+.chat-message-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.8; }
+.chat-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 15px; }
+.chat-sources > span { font-size: 11px; color: var(--t-muted); margin-right: 5px; }
+.chat-sources button, .chat-sources a, .chat-followups button { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 10px; background: var(--bg-hover); color: var(--primary); cursor: pointer; }
+.chat-pending { display: flex; gap: 8px; align-items: center; color: var(--t-muted); font-size: 13px; }
+.chat-followups { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 14px; }
+.chat-composer { display: flex; align-items: flex-end; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-hover); }
+.chat-composer textarea { flex: 1; min-width: 0; background: transparent; border: 0; resize: vertical; color: var(--t-base); font: inherit; font-size: 13px; padding: 7px; max-height: 180px; }
+.chat-composer .btn { padding: 10px; }
+.chat-disclaimer { font-size: 10px; text-align: center; margin-top: 12px; color: var(--t-muted); }
+.mobile-nav-toggle, .mobile-navigation { display: none; }
+
+@media (max-width: 720px) {
+  .d-sidebar { visibility: hidden; }
+  .mobile-nav-toggle { display: inline-flex; flex: none; }
+  .brand--compact { display: inline-flex; flex: none; gap: 8px; padding: 0; margin: 0 12px 0 4px; border: 0; }
+  .brand--compact .brand-logo { width: 30px; height: 30px; border-radius: 9px; padding: 2px; }
+  .brand--compact .brand-text { display: block; }
+  .brand--compact .brand-name { font-size: 18px; }
+  .d-topbar .crumbs .current { font-size: 12px; color: var(--t-muted); }
+  .mobile-navigation { display: grid; gap: 4px; position: sticky; top: 60px; z-index: 30; padding: 12px; border-bottom: 1px solid var(--border); background: var(--bg-card); box-shadow: var(--shadow-lg); }
+  .mobile-navigation button { display: flex; align-items: center; gap: 12px; font: inherit; font-size: 14px; padding: 12px; border: 0; background: none; color: var(--t-base); text-align: start; border-radius: 8px; cursor: pointer; }
+  .mobile-navigation button[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+}
+
+@container page (max-width: 1000px) {
+  .overview-health, .overview-incidents { grid-column: span 6; }
+  .overview-attention { grid-column: span 12; }
+  .attention-body { min-height: 0; }
+  .health-graphic { flex-direction: row; }
+  .assistant-launcher { grid-template-columns: 1fr; }
+  .prompt-links { margin-left: 0; }
+}
+@media (max-width: 680px) {
+  .overview-health, .overview-incidents, .overview-attention { grid-column: span 12; }
+  .cve-item { grid-template-columns: 1fr; gap: 10px; }
+  .cve-heading, .cve-triage { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+  .assistant-launcher, .assistant-card { padding: 16px; }
+  .chat-prompts { grid-template-columns: 1fr; }
+  .chat-welcome h2 { font-size: 20px; }
+  .chat-message { padding: 0; }
+  .chat-message.user { max-width: 95%; }
+  .env-switch button { padding: 5px 8px; }
+  .topbar-actions .avatar { display: none; }
+  .crumbs > span:first-child, .crumbs > .sep { display: none; }
+}

@@ -55,6 +55,14 @@ def changes() -> pd.DataFrame:
     return _load("changes.csv", ["planned_start", "planned_end"])
 
 
+def vulnerabilities() -> pd.DataFrame:
+    """Public CVE snapshot with simulated cluster matches, not confirmed exposure."""
+    if not (DATA_DIR / "vulnerabilities.csv").exists():
+        # Older/custom datasets can still use the dashboard without CVE examples.
+        return pd.DataFrame(columns=["advisory_id", "environment", "cluster_id", "severity"])
+    return _load("vulnerabilities.csv", ["updated_at"])
+
+
 def for_env(df: pd.DataFrame, env: str | None) -> pd.DataFrame:
     if not env or env == "all":
         return df

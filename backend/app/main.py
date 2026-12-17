@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import data
 from .agent import run_triage
+from .assistant import ChatRequest, run_assistant
 
 app = FastAPI(title="OpsPilot", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -54,6 +55,7 @@ def overview(env: Environment = "all"):
     cl["status"] = cl.apply(lambda r: _cluster_status(r, al), axis=1)
     cl["critical_alerts"] = cl["cluster_id"].map(firing[firing["severity"] == "critical"].groupby("cluster_id").size()).fillna(0).astype(int)
     cl["warning_alerts"] = cl["cluster_id"].map(firing[firing["severity"] == "warning"].groupby("cluster_id").size()).fillna(0).astype(int)
+    cl["firing_alerts"] = cl["cluster_id"].map(firing.groupby("cluster_id").size()).fillna(0).astype(int)
 
     # Alerts per hour for the last 12 hours, by severity
     bins = []
@@ -79,6 +81,7 @@ def overview(env: Environment = "all"):
             "nodes_not_ready": int(cl["nodes_not_ready"].sum()),
         },
         "clusters": data.records(cl),
+        "vulnerabilities": vulnerabilities(env),
         "alert_timeline": bins,
         "alerts_by_component": firing.groupby("component").size().sort_values(ascending=False).to_dict(),
     }
@@ -114,6 +117,13 @@ def nodes(cluster: str):
     return data.records(df[df["cluster_id"] == cluster])
 
 
+@app.get("/api/vulnerabilities")
+def vulnerabilities(env: Environment = "all"):
+    rows = data.records(data.for_env(data.vulnerabilities(), env))
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    return sorted(rows, key=lambda row: (order.get(row["severity"], 4), row["advisory_id"]))
+
+
 def _get_triage(env: Environment, *, force: bool = False) -> dict:
     # Serialize runs for the same environment so a late run cannot overwrite a newer one.
     with _triage_locks[env]:
@@ -138,6 +148,20 @@ def triage(env: Environment = "all"):
 @app.post("/api/triage/run")
 def triage_run(env: Environment = "all"):
     return _get_triage(env, force=True)
+
+
+@app.post("/api/assistant")
+def assistant(request: ChatRequest):
+    snapshot = overview(request.env)
+    if request.cluster_id and request.cluster_id not in {c["cluster_id"] for c in snapshot["clusters"]}:
+        raise HTTPException(status_code=422, detail="Choose a cluster in the selected environment.")
+    snapshot.update(
+        alerts=alerts(request.env),
+        incidents=incidents(request.env, include_closed=True),
+        changes=changes(request.env),
+        triage=_get_triage(request.env),
+    )
+    return run_assistant(request, snapshot)
 
 
 # Serve the built frontend when present

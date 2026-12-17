@@ -8,8 +8,9 @@ and the rules for working with the owner. Keep it current when a decision change
 OpsPilot is an agentic SRE platform for Kubernetes and OpenShift. It continuously monitors,
 triages and helps resolve platform issues.
 
-This is a personal training capstone project, not a company project. All sample data is invented.
-Do not add real company names, systems, people or data.
+This is a personal training capstone project, not a company project. Operational sample data is
+invented. CVE advisory metadata comes from the public Kubernetes official CVE feed; its cluster
+assignments and triage statuses are simulated. Do not add real company systems, people or private data.
 
 ## Owner's requirements
 
@@ -39,11 +40,13 @@ Do not add real company names, systems, people or data.
 
 ## Roadmap
 
-1. **Done:** one read-only triage agent reading CSV files, plus the dashboard.
+1. **Done:** a read-only triage agent reading CSV files, plus the dashboard and scoped chat assistant.
 2. Live data from a Kubernetes/OpenShift MCP server, read-only.
 3. RAG over runbooks and past incidents (replaces `backend/app/knowledge.py`).
 4. ServiceNow integration for incidents and changes. Any write needs human approval first.
 5. More agents (remediation, change risk, capacity) under a supervisor.
+6. A CVE agent to refresh the official Kubernetes feed and assess applicability against inventory.
+   The current CVE card uses a saved public feed selection with simulated cluster matches.
 
 The agent stays read-only until a phase explicitly adds writes with an approval step.
 
@@ -65,6 +68,7 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
     .agents/skills/            project coding-assistant skills; see its README.md to add one
     backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
     backend/app/agent.py       LangGraph triage agent
+    backend/app/assistant.py   read-only chat over scoped dashboard evidence
     backend/app/knowledge.py   runbook rules (RAG later)
     backend/app/main.py        FastAPI API, also serves frontend/dist
     data/                      sample CSVs and generate_sample_data.py
@@ -89,17 +93,35 @@ Dev mode: `npm run dev` in `frontend/` (port 5173, proxies `/api` to 8000).
 - Only OpenShift clusters have etcd metrics and master nodes; AKS, EKS and GKE manage the control plane.
 - Planted problems live in `STORIES` in the generator and always fire, so triage can find them.
 - `data/as_of.txt` fixes "now" for the sample data. Delete it to use the real clock.
+- `data/cve_feed_snapshot.json` is a selected snapshot of the Kubernetes official CVE feed.
+  `vulnerabilities.csv` adds simulated cluster assignments and triage states. Regeneration is offline.
+  Preserve source links, published dates, severity and the feed timestamp. Never describe a sample
+  match as confirmed exposure. The public feed timestamp is separate from the operational sample clock.
 
 ## UI decisions
 
-- Overview: KPI cards, cluster region bars, then the top 3 triage findings. Do not single out one
-  finding in a highlight card.
+- Brand: a simplified blue compass, a 21px Inter Tight OpsPilot wordmark with Pilot in the primary
+  accent, and the subtitle "Agentic SRE". The sidebar and compact mobile brand link to Overview.
+  Use the same SVG mark for the favicon and theme-aware UI icon; keep brand styles in app.css.
+- Overview is fleet-wide. Keep a cluster health total with healthy/unhealthy graphic, an incident
+  card listing incidents by priority, and one immediate-attention card with manual previous/next arrows.
+  Unhealthy means critical or degraded. No separate firing-alert or not-ready-node KPI cards.
+- Show a cluster table with firing alerts, not-ready nodes and degraded operators. Its Prod/Test/Dev
+  selector defaults to Prod and filters only its rows. The immediate-attention card has an independent
+  All/Prod/Test/Dev selector defaulting to All. There is no topbar environment selector.
+- Both card filters use already loaded data without API calls, page loading states or scroll resets.
+  Cluster totals, incidents (P1/P2/P3 order) and CVEs always cover all environments. Show real CVEs
+  with clearly simulated applicability and triage states, plus links to the official advisories.
+- Keep Overview alongside a dedicated Assistant page with an Overview question launcher and contextual
+  Ask actions. Chat is read-only, scoped by environment/cluster, with source links and data timestamps.
+  Changing an assistant cluster scope clears chat and cancels old requests; card filters do not affect
+  chat. Claude is optional; offline replies use data lookup. General chat starts across all environments.
 - Status is never color alone: always a marker or badge plus a word.
 - Critical counts are red, even where Adminator would use its green emphasis.
 - The alerts view shows **Active alerts**: firing and acknowledged, with an explicit status badge.
   Overview alert KPIs, cluster status and triage continue to use firing alerts only.
-- Environment switches and reloads hide old dashboard data while loading. Superseded requests
-  are cancelled and cannot update the selected environment.
+- Explicit dashboard reloads hide old data while loading. Superseded requests are cancelled and
+  cannot update the dashboard. Local card filters do not reload dashboard data.
 
 ## Data refresh and checks
 

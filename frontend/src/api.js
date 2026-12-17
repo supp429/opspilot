@@ -7,6 +7,7 @@ const j = async (url, opts) => {
   return r.json()
 }
 export const api = {
+  askAssistant: (payload, signal) => j('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal }),
   overview: (env, signal) => j(`/api/overview?env=${env}`, { signal }),
   alerts: (env, signal) => j(`/api/alerts?env=${env}`, { signal }),
   incidents: (env, signal) => j(`/api/incidents?env=${env}`, { signal }),

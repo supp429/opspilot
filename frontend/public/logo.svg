@@ -1,13 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="g" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7cc0ff"/>
-      <stop offset="1" stop-color="#2dd4bf"/>
-    </linearGradient>
-  </defs>
-  <rect x="1.5" y="1.5" width="61" height="61" rx="17" fill="#121821" stroke="url(#g)" stroke-opacity=".4" stroke-width="1.5"/>
-  <circle cx="32" cy="33" r="19" stroke="url(#g)" stroke-width="2.4" stroke-opacity=".55"/>
-  <path d="M32 9.5v5M32 51.5v5M9.5 33h5M49.5 33h5" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M32 18 40.5 45 32 39.5 23.5 45Z" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M32 18v21.5" stroke="#121821" stroke-opacity=".35" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <title>OpsPilot compass</title>
+  <style>
+    svg { color: #2563eb; }
+    @media (prefers-color-scheme: dark) { svg { color: #60a5fa; } }
+  </style>
+  <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="2"/>
+  <path d="M16 7 22 24 16 20 10 24Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
 </svg>

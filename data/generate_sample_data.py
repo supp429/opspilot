@@ -1,10 +1,11 @@
 """Generate realistic sample CSVs for a multi-cloud Kubernetes estate.
 
 Platforms: Azure AKS, Amazon EKS, Google GKE and Red Hat OpenShift, each with dev01, test01 and prod01.
-Files written to data/: clusters.csv, nodes.csv, alerts.csv, incidents.csv, changes.csv, as_of.txt
-All names are invented. Replace these files with real exports later and keep the column names.
+Files written to data/: clusters.csv, nodes.csv, alerts.csv, incidents.csv, changes.csv, vulnerabilities.csv, as_of.txt
+Cluster names and operational records are invented. CVEs use a public Kubernetes feed snapshot. Replace these files with real exports later and keep the column names.
 """
 import csv
+import json
 import random
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -263,6 +264,30 @@ def write(name, rows):
     print(f"{name}: {len(rows)} rows")
 
 
+def gen_vulnerabilities():
+    """Real public advisories with simulated, unverified cluster assignments."""
+    snapshot = json.loads((OUT / "cve_feed_snapshot.json").read_text())
+    advisories = {item["advisory_id"]: item for item in snapshot["items"]}
+    mapping = {"aks": "CVE-2025-1974", "eks": "CVE-2025-1974",
+               "ocp": "CVE-2025-5187", "gke": "CVE-2025-4563"}
+    rows = []
+    for cid, env, *_ in CLUSTERS:
+        if env == "test" and not cid.startswith("gke-"):
+            continue
+        if env == "dev" and not cid.startswith("aks-"):
+            continue
+        advisory = advisories[mapping[cid.split("-")[0]]]
+        rows.append({
+            **advisory, "cluster_id": cid, "environment": env,
+            "potential_impact": "Applicability unverified. This simulated match needs component, version and configuration checks against the advisory.",
+            "triage_status": "Investigating" if cid.startswith("eks-") else "Needs triage",
+            "assessment_basis": "Simulated cluster assignment", "source": snapshot["source"],
+            "feed_url": snapshot["feed_url"], "feed_updated_at": snapshot["feed_updated_at"],
+            "updated_at": ts(NOW),
+        })
+    return rows
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -278,4 +303,5 @@ if __name__ == "__main__":
     write("alerts.csv", gen_alerts())
     write("incidents.csv", gen_incidents())
     write("changes.csv", gen_changes())
+    write("vulnerabilities.csv", gen_vulnerabilities())
     (OUT / "as_of.txt").write_text(ts(NOW) + "\n")

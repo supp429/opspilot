@@ -2,6 +2,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { api } from './api.js'
 
+test('assistant posts bounded conversation scope and cancellation signal as JSON', async (t) => {
+  const payload = { env: 'prod', cluster_id: 'ocp-prod01', message: 'Health?', history: [] }
+  const { signal } = new AbortController()
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/assistant')
+    assert.equal(options.method, 'POST')
+    assert.equal(options.headers['Content-Type'], 'application/json')
+    assert.equal(options.signal, signal)
+    assert.deepEqual(JSON.parse(options.body), payload)
+    return new Response('{}', { status: 200 })
+  })
+  await api.askAssistant(payload, signal)
+})
+
 test('API requests forward cancellation signals, including POST triage runs', async (t) => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
