@@ -18,6 +18,13 @@ The Overview redesign, assistant integration and Python backend:
 
 - [Overview refactoring and assistant integration](week2/overview_and_assistant_summary.md)
 - [Project analysis: agent and assistant](week2/project_analysis.md)
+- [OpsPilot future work mind map](week2/OpsPilot-future-work-mindmap.pdf)
+
+### Action items
+
+- [ ] Discuss and create starter runbooks for Kubernetes and OpenShift to seed the Week 2 RAG knowledge base.
+  Consider `ImagePullBackOff` on Kubernetes and a degraded cluster operator on OpenShift. For each topic we
+  choose, document the symptoms, diagnostic checks, and evidence an operator should collect to confirm recovery.
 
 ## Adding the next week
 
