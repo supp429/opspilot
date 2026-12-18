@@ -50,6 +50,18 @@ assignments and triage statuses are simulated. Do not add real company systems, 
 
 The agent stays read-only until a phase explicitly adds writes with an approval step.
 
+## Week 2 RAG design
+
+- Use hosted GPT for the training demo. Production should also use a hosted model service,
+  such as Azure OpenAI. The production knowledge database and retrieval software must be
+  open source and support self-hosting without a vendor subscription.
+- For the sample investigation, use a five-minute freshness window for dependency observations.
+  At the start of triage, recheck a dependency if its last successful verification predates the
+  failure or is older than five minutes. Reuse the observation for follow-ups within that window
+  unless a relevant change or conflicting evidence calls it into question.
+- If verification fails, label the observation as last known and show its verification time.
+  Keep earlier observations with the investigation so later answers can cite what was known then.
+
 ## Stack (approved)
 
 - **Backend:** Python 3.12+, FastAPI, pandas. Managed with `uv` (`pyproject.toml`, `uv.lock`).
