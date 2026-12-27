@@ -1,4 +1,6 @@
 """Compose the FastAPI application and serve the built React frontend."""
+from contextlib import asynccontextmanager
+
 import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,8 +10,18 @@ from fastapi.staticfiles import StaticFiles
 from app.api import assistant, dashboard, records, triage
 from app.core.config import DIST
 from app.core.exceptions import SnapshotChanged, StoreUnavailable
+from app.rag.vectors import close_pool
 
-app = FastAPI(title="OpsPilot", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        yield
+    finally:
+        await close_pool()
+
+
+app = FastAPI(title="OpsPilot", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(dashboard.router)
 app.include_router(records.router)

@@ -1,7 +1,22 @@
 """Batch embedding requests, preserve usage metrics and check vector dimensions."""
+from langchain_core.embeddings import Embeddings
+
 from app.observability.usage import model_call
 
 DIMENSIONS = 1536
+
+
+class ProviderEmbeddings(Embeddings):
+    """Bind LangChain's document and query operations to one audited model space."""
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def embed_documents(self, texts):
+        return self.provider.embed(texts)
+
+    def embed_query(self, text):
+        return self.provider.embed([text])[0]
 
 
 def embed(provider, texts, base_url):

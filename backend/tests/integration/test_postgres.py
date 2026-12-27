@@ -8,6 +8,8 @@ from uuid import uuid4
 
 import pandas as pd
 from fastapi.testclient import TestClient
+from langchain_core.documents import Document
+from langchain_postgres import PGVectorStore
 from psycopg import sql
 
 from app import main, rag
@@ -330,6 +332,102 @@ class PostgresTests(SampleDataTest):
             with self.assertLogs("app.observability.tracing", level="WARNING"):
                 self.assertIsNone(self.ask("Cluster health")["trace"]["id"])
         self.assertEqual(data.triage_revision(), revision)
+
+    def test_langchain_refresh_reuses_vectors_and_rolls_back_failed_publication(self):
+        corpus = self.directory / "knowledge"
+        path = corpus / "runbooks" / "example.md"
+        path.parent.mkdir(parents=True)
+        header = "# Pulls\nrunbook | aks | all | access | ImagePullBackOff | container_registry\n"
+        path.write_text(header + "## [diagnosis] Inspect\nCheck events.\n## [recovery] Restore\nVerify access.")
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch.object(
+                providers.Provider, "embed", side_effect=lambda texts: [[1.] * 1536 for _ in texts]) as embed:
+            self.assertEqual(rag.index(corpus, keywords_only=True)["embeddings"], 0)
+            embed.assert_not_called()
+            self.assertEqual(rag.index(corpus)["embeddings"], 2)
+            self.assertEqual(len(embed.call_args.args[0]), 2)
+            embed.reset_mock()
+            path.write_text(path.read_text().replace("[recovery]", "[verification]"))
+            self.assertEqual(rag.index(corpus)["embeddings"], 2)
+            embed.assert_not_called()
+            with db.connect() as conn:
+                before = conn.execute("SELECT chunk_id, section_type FROM knowledge_chunks ORDER BY chunk_id").fetchall()
+            self.assertEqual({r["section_type"] for r in before}, {"diagnosis", "verification"})
+            path.write_text(header + "## [diagnosis] Inspect\nCheck new events.")
+            embed.side_effect = TimeoutError()
+            with self.assertRaises(TimeoutError):
+                rag.index(corpus)
+            with db.connect() as conn:
+                self.assertEqual(conn.execute("SELECT chunk_id, section_type FROM knowledge_chunks ORDER BY chunk_id").fetchall(), before)
+            embed.side_effect = lambda texts: [[1.] * 1536 for _ in texts]
+            self.assertEqual(rag.index(corpus), {"documents": 1, "passages": 1, "embeddings": 1})
+            self.assertEqual(len(embed.call_args.args[0]), 1)
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "empty corpus"):
+                rag.index(corpus)
+            with db.connect() as conn:
+                self.assertEqual(conn.execute("SELECT excerpt FROM knowledge_chunks").fetchone()["excerpt"],
+                                 "Check new events.")
+
+    def test_image_signals_and_requested_sections_guide_bm25(self):
+        rag.index(keywords_only=True)
+        for symptoms, expected in (
+            ("pull secret not found", {"access"}), ("FailedToRetrieveImagePullSecret", {"access"}),
+            ("manifest unknown", {"manifest"}), ("denied and manifest unknown", {"access", "manifest"}),
+            ("not found", {"access", "manifest"}),
+        ):
+            with self.subTest(symptoms=symptoms):
+                trace = {}
+                rows, mode = rag.image_passages("Why?", symptoms, "aks-dev01", "dev", kind="runbook", trace=trace)
+                self.assertEqual(mode, "bm25")
+                self.assertEqual({row["category"] for row in rows}, expected)
+                self.assertEqual(rows[0]["section_type"], "diagnosis")
+                self.assertEqual(trace["filters"]["alert_name"], ["all", "ImagePullBackOff"])
+                self.assertEqual([r["id"] for r in trace["ranking"][:5]],
+                                 ["knowledge:" + p["chunk_id"] for p in rows])
+        result = self.ask("How do I confirm recovery for ImagePullBackOff on aks-dev01?")
+        self.assertEqual(result["trace"]["search"]["preferred_section"], "verification")
+        self.assertEqual(result["trace"]["passages"][0]["section_type"], "recovery")
+        self.assertIn("become Ready", result["answer"])
+
+    def test_pgvectorstore_and_keyword_scope_match_before_ranking(self):
+        corpus = self.directory / "knowledge"
+        folder = corpus / "runbooks"
+        folder.mkdir(parents=True)
+        scopes = ["aks | dev | access | ImagePullBackOff | container_registry",
+                  "all | all | access | ImagePullBackOff | container_registry",
+                  "aks | dev | access | OtherAlert | container_registry",
+                  "aks | dev | access | ImagePullBackOff | other_component",
+                  "aks | dev | manifest | ImagePullBackOff | container_registry",
+                  "ocp | dev | access | ImagePullBackOff | container_registry"]
+        scopes.extend(["aks | test | access | ImagePullBackOff | container_registry"] * 12)
+        for i, scope in enumerate(scopes):
+            name = "applicable" if i < 2 else "irrelevant"
+            (folder / f"{i}.md").write_text(f"# {name}\nrunbook | {scope}\n## [diagnosis] Inspect\n"
+                                            "ImagePullBackOff unauthorized.")
+
+        def vectors(texts):
+            return [[0., 1.] + [0.] * 1534 if "applicable" in text else [1.] + [0.] * 1535 for text in texts]
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch.object(
+                providers.Provider, "embed", side_effect=vectors):
+            rag.index(corpus)
+            retriever = rag.HybridRetriever(platform="aks", environment="dev", kind="runbook",
+                                            categories=["access"], alert_name="ImagePullBackOff",
+                                            component="container_registry")
+            trace = {}
+            docs = retriever.invoke("ImagePullBackOff unauthorized", trace=trace)
+            self.assertTrue(all(isinstance(d, Document) for d in docs))
+            self.assertEqual({d.metadata["document"] for d in docs}, {"0.md", "1.md"})
+            self.assertEqual(trace["mode"], "hybrid")
+            self.assertEqual(len(trace["ranking"]), 2)
+            for row in trace["ranking"]:
+                self.assertIn("bm25", row)
+                self.assertIn("semantic", row)
+            with patch.object(PGVectorStore, "similarity_search_with_score", side_effect=TimeoutError()) as call:
+                fallback = retriever.invoke("ImagePullBackOff unauthorized", trace=trace)
+                call.assert_called_once()
+                self.assertEqual(trace["mode"], "bm25")
+                self.assertEqual({d.id for d in fallback}, {d.id for d in docs})
 
     def test_hybrid_search_and_hosted_failure_fallback(self):
         # Exercise PostgreSQL vector distance and BM25 without sending data outside the test.

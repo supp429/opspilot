@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS knowledge_chunks (
 );
 ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS category text;
 ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding_model text;
+ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS alert_name text;
+ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS component text;
+ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS section_type text;
 -- Before provider selection, all stored vectors came from this model.
 UPDATE knowledge_chunks SET embedding_model = 'openai/text-embedding-3-small'
 WHERE embedding IS NOT NULL AND embedding_model IS NULL;

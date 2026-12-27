@@ -16,7 +16,8 @@ def enabled() -> bool:
     return mode == "postgres"
 
 
-def connect():
+def connection_params():
+    """Use the same libpq settings for psycopg and the LangChain vector pool."""
     url = os.environ.get("OPSPILOT_DATABASE_URL")
     params = {}
     if not url:
@@ -27,7 +28,11 @@ def connect():
         params = dict(host="127.0.0.1", port=os.environ.get("OPSPILOT_DB_PORT") or
                       local.get("OPSPILOT_DB_PORT", "55432"), dbname="opspilot",
                       user="opspilot", password=password)
-    return psycopg.connect(url or "", **params, row_factory=dict_row, connect_timeout=4)
+    return psycopg.conninfo.conninfo_to_dict(url or "", **params, connect_timeout=4)
+
+
+def connect():
+    return psycopg.connect(**connection_params(), row_factory=dict_row)
 
 
 def state(conn, *, lock=False):

@@ -10,7 +10,7 @@ from .prompts import guidance_prompt
 from .schemas import CaseComparison, CitedAnswer
 
 IMAGE = re.compile(r"image\s*pull\s*back\s*off|errimagepull|image pull|pull(?:ing)? images|registry (?:access|credentials?)", re.I)
-FOLLOWUP = re.compile(r"\b(why|cause|causing|before|similar|again|earlier|fix|resolve|resolution|recover|recovery|next|runbook|verify|triage|this failure|this issue)\b", re.I)
+FOLLOWUP = re.compile(r"\b(why|cause|causing|before|similar|again|earlier|fix|resolve|resolution|recover|recovery|next|runbook|verify|confirm|triage|this failure|this issue)\b", re.I)
 FRESH = re.compile(r"^(?:please )?(?:run (?:a )?(?:fresh )?triage|retriage|re-run triage|investigate (?:this|it) again)\b", re.I)
 ALERT = re.compile(r"\bALR-\d+\b", re.I)
 ELSEWHERE = re.compile(
@@ -135,22 +135,26 @@ def answer(state):
     query = question
     if past:
         query += " resolved incident resolution"
-    recovery = re.search(r"resolve|fix|recover|verify|next", question, re.I)
+    verify = re.search(r"\b(?:verify|verification|confirm (?:recovery|the fix))\b", question, re.I)
+    recovery = verify or re.search(r"resolve|fix|recover|next", question, re.I)
     if recovery:
         query += " recovery successful pull"
     mode = ("investigation" if state["fresh"] else "comparison" if past else "recovery" if recovery else
             "investigation" if state["records"] else "guide")
-    kind = "case" if past else "runbook" if recovery or not state["records"] else None
+    kind = {"comparison": "case", "guide": "runbook", "recovery": "runbook"}.get(mode)
     search = {}
-    passages, retrieval = rag.image_passages(query, symptoms, cluster, environment, kind=kind, trace=search)
-    if recovery:
-        passages.sort(key=lambda p: not p["section"].startswith("Recovery"))
+    purpose = {"comparison": "case", "investigation": "diagnosis",
+               "guide": "overview", "recovery": "verification" if verify else "recovery"}[mode]
+    passages, retrieval = rag.image_passages(query, symptoms, cluster, environment, kind=kind,
+                                            purpose=purpose, trace=search)
     operational = _operational(state)
     if mode == "comparison":
         operational = [ref for ref in operational if ref["kind"] == "alert"]
     documents = [{"kind": "knowledge", "type": p["kind"], "label": p["title"], "section": p["section"],
                   "id": "knowledge:" + p["chunk_id"], "document": p["document"],
-                  "excerpt": p["excerpt"], "platform": p["platform"], "environment": p["environment"]}
+                  "excerpt": p["excerpt"], "platform": p["platform"], "environment": p["environment"],
+                  "category": p["category"], "section_type": p["section_type"],
+                  "alert_name": p["alert_name"], "component": p["component"]}
                  for p in passages]
     references = operational + documents
     trace = {"route": "guidance", "records": operational, "passages": documents,
@@ -167,7 +171,7 @@ def answer(state):
             LOG.warning("GPT response unavailable or citations invalid. Using retrieved passages.")
             trace["fallback"] = True
     if output is None:
-        output = investigation.local(references, mode)
+        output = investigation.local(references, mode, purpose=purpose)
     result = investigation.present(output, references, mode, cluster, environment)
     suggestions = []
     if mode != "recovery":

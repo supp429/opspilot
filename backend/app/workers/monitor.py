@@ -1,9 +1,11 @@
 """Run the background triage loop independently of web requests."""
 import argparse
+import asyncio
 import logging
 from time import sleep
 
 from app.agents.triage import run_triage
+from app.rag.vectors import close_pool
 from app.storage import database as db
 
 
@@ -13,16 +15,23 @@ def main():
     args = parser.parse_args()
     if not db.enabled():
         parser.error("Background triage needs PostgreSQL.")
+    try:
+        scan(args.once)
+    finally:
+        asyncio.run(close_pool())
+
+
+def scan(once):
     while True:
         try:
             result = run_triage(trigger="background")
             print(f"Checked {result['alerts_considered']} active alerts. "
                   f"Saved {len(result['findings'])} new findings.", flush=True)
         except Exception:
-            if args.once:
+            if once:
                 raise
             logging.exception("Triage failed. Retrying on the next scan.")
-        if args.once:
+        if once:
             return
         sleep(60)
 

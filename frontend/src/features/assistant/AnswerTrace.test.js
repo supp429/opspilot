@@ -32,6 +32,8 @@ test('the trace separates search order, supplied passages and final citations', 
     ] }],
     search: {
       mode: 'hybrid', query: 'ImagePullBackOff unauthorized recovery', environment: 'dev', platform: 'aks',
+      filters: { platform: ['all', 'aks'], environment: ['all', 'dev'], alert_name: ['all', 'ImagePullBackOff'], category: ['access'] },
+      preferred_section: 'recovery',
       categories: ['access'], ranking: [
         { id: 'a', section: 'Authentication', rank: 1, rrf: 0.03278, bm25: { rank: 1, score: 4.4 }, semantic: { rank: 1, score: 0.9 } },
         { id: 'b', section: 'Recovery', rank: 2, rrf: 0.01612, semantic: { rank: 2, score: 0.7 } },
@@ -47,6 +49,8 @@ test('the trace separates search order, supplied passages and final citations', 
   const html = render({ trace, model: 'test-model', engine: 'openrouter', cluster_id: 'aks-dev01' })
   assert.match(html, /View reasoning and sources/)
   assert.match(html, /ALR-123/)
+  assert.match(html, /Search scope.*platform: global or aks.*environment: global or dev.*alert name: global or ImagePullBackOff.*category: access/)
+  assert.match(html, /Ranking preference · recovery/)
   assert.match(html, /0\.032780/)
   assert.match(html, /Passages supplied to the model.*Recovery.*Cited \[2\].*Search rank #2.*Check a new image pull.*Uncited.*Verify registry access/s)
   assert.match(html, /Cost unavailable/)

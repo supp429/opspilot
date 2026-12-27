@@ -43,7 +43,7 @@ def validate(answer, references, mode):
     return answer
 
 
-def local(references, mode):
+def local(references, mode, *, purpose=None):
     """Use the same report layout when no hosted answer passes validation."""
     alerts = next((r for r in references if r["kind"] == "alert"), None)
     triage = next((r for r in references if r["kind"] == "triage"), None)
@@ -71,14 +71,20 @@ def local(references, mode):
     assessment = None
     steps = []
     if runbooks:
-        diagnostic = next((d for d in runbooks if d["section"] in ("Registry authentication", "Image tag or digest")), None)
-        recovery = next((d for d in runbooks if d["section"].startswith("Recovery")), None)
-        if diagnostic:
+        diagnostics = [d for d in runbooks if d.get("section_type") == "diagnosis"]
+        recovery = next((d for d in runbooks if d.get("section_type") in ("recovery", "verification")), None)
+        if purpose == "verification" and recovery:
+            steps.append(cite(recovery["excerpt"], recovery))
+        elif len({d.get("category") for d in diagnostics}) > 1:
+            # With competing explanations, show both checks before recommending a fix.
+            steps.extend(cite(d["excerpt"], d) for d in diagnostics)
+        elif diagnostics:
+            diagnostic = diagnostics[0]
             first, *checks = re.split(r"(?<=\.)\s+", diagnostic["excerpt"])
             if alerts and mode == "investigation":
                 assessment = cite(first, diagnostic)
             steps.extend(cite(sentence, diagnostic) for sentence in checks)
-        if recovery and mode == "recovery":
+        if recovery and mode == "recovery" and purpose != "verification" and len(diagnostics) <= 1:
             steps.append(cite(recovery["excerpt"], recovery))
         if not steps:
             steps = [cite(d["excerpt"], d) for d in runbooks[:2] if summary.text != d["excerpt"]]

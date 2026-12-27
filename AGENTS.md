@@ -111,9 +111,20 @@ execution. OpsPilot can persist its own records and investigation history.
   Use `LLM_MODEL` and `EMBEDDING_MODEL` for overrides. Keep model spaces separate.
   With no key, keep BM25 and directly cited excerpts available. Label the
   retrieval mode and answer engine separately. Never invent a citation.
-- Fuse the top ten scoped keyword and cosine-distance results using Reciprocal
-  Rank Fusion. Pass at most five sections to GPT. Keep the exact retrieved runbook
-  passages with fresh image-pull triage findings.
+- Use LangChain Documents and Markdown and recursive text splitters. Keep the
+  original scope, title, section and passage text stable when adding metadata.
+  Index through LangChain's indexing API and the PostgreSQL document index.
+  Rebuild the record manager from the locked corpus for each import. Publish
+  additions, removals, metadata updates and vector backfill in one transaction.
+- Use the shared LangChain `HybridRetriever` for both agents. Keep `PGVectorStore`
+  for vector search and `pg_textsearch` for BM25. Apply the same metadata filters
+  before each top-ten search. Unknown platforms and environments admit only global
+  material for that field. Keep conflicting symptom categories eligible.
+- Fuse scoped keyword and cosine-distance results using Reciprocal Rank Fusion.
+  Rank by preferred category and section purpose, then by fusion score. Show
+  eligibility filters, preferences and original scores in the assistant trace.
+  Pass at most five sections to GPT. Keep the exact retrieved runbook passages
+  with fresh image-pull triage findings.
 - Use the existing sample alerts, incidents and changes as evidence for triage. Start with
   the `ImagePullBackOff` investigation on `aks-dev01`.
 - Split sample runbooks and resolved incident notes into passages, embed and store them,
@@ -144,6 +155,8 @@ execution. OpsPilot can persist its own records and investigation history.
 
 - **Backend:** Python 3.12+, FastAPI, pandas. Managed with `uv` (`pyproject.toml`, `uv.lock`).
 - **Operations database:** PostgreSQL 18 in Docker Compose, Psycopg 3 and python-dotenv.
+- **RAG:** LangChain Core, langchain-text-splitters, langchain-postgres with
+  SQLAlchemy and psycopg, pgvector and pg_textsearch.
 - **Agents:** LangGraph. The assistant runs `select_context -> respond`. Triage runs
   `load_context -> correlate -> reason -> rank`. Preserve legacy Claude support and
   the fallback rules in `backend/app/agents/triage/playbooks.py`. The UI shows which engine ran.

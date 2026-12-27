@@ -1,7 +1,7 @@
 """Reciprocal rank fusion for keyword and vector search results."""
 
 
-def fuse(keyword, semantic, *, trace=None):
+def fuse(keyword, semantic, *, trace=None, preferred_section=None, preferred_category=None):
     scores, matches, ranks = {}, {}, {}
     for method, ranking in (("bm25", keyword), ("semantic", semantic)):
         for rank, row in enumerate(ranking, start=1):
@@ -12,10 +12,20 @@ def fuse(keyword, semantic, *, trace=None):
                 # SQL sorts negative BM25 and cosine distance ascending. Show higher-is-better scores.
                 score = -row["score"] if method == "bm25" else 1 - row["score"]
                 ranks.setdefault(key, {})[method] = {"rank": rank, "score": score}
-    ordered = sorted(scores, key=scores.get, reverse=True)
+
+    def priority(key):
+        row = matches[key]
+        section = row.get("section_type")
+        purpose = (2 if preferred_section and section == preferred_section else
+                   1 if preferred_section == "verification" and section == "recovery" else 0)
+        return (bool(preferred_category and preferred_category == row.get("category")),
+                purpose, scores[key])
+
+    ordered = sorted(scores, key=priority, reverse=True)
     if trace is not None:
         trace["ranking"] = [
             dict(id="knowledge:" + key, document=matches[key]["document"], section=matches[key]["section"],
+                 category=matches[key].get("category"), section_type=matches[key].get("section_type"),
                  rank=rank, rrf=scores[key], **ranks[key])
             for rank, key in enumerate(ordered, start=1)
         ]

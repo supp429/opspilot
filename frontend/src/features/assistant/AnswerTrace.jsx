@@ -47,10 +47,14 @@ function Score({ value }) {
 function Search({ search }) {
   const hybrid = search.mode === 'hybrid'
   const label = { hybrid: 'Hybrid', bm25: 'BM25 only', unavailable: 'Unavailable' }[search.mode]
-  const filters = [search.platform.toUpperCase(), search.environment.toUpperCase(), search.kind || 'Runbooks and cases', ...search.categories]
+  const filters = [search.platform.toUpperCase(), search.environment.toUpperCase(), search.kind || 'Runbooks and cases', ...(search.categories ?? [])]
+  const scope = search.filters && Object.entries(search.filters).map(([field, values]) =>
+    `${field.replaceAll('_', ' ')}: ${values.map(value => value === 'all' ? 'global' : value).join(' or ')}`)
+  const preferences = [search.preferred_category, search.preferred_section].filter(Boolean)
   return <details className="trace-step">
     <summary>Knowledge search <span>{label}</span></summary>
-    <p>Search scope · {filters.join(' · ')}</p>
+    <p>Search scope · {(scope ?? filters).join(' · ')}</p>
+    {!!preferences.length && <p>Ranking preference · {preferences.join(' then ')}. Other matching passages remain eligible.</p>}
     <strong>Enriched query</strong>
     <div className="trace-query">{search.query}</div>
     {search.reason && <p>{search.reason}</p>}
@@ -58,15 +62,15 @@ function Search({ search }) {
       <table className="trace-ranks" aria-label="Passages in retrieval order">
         <thead><tr><th>Passage</th><th>BM25</th>{hybrid && <th>Cosine</th>}{hybrid && <th>RRF</th>}</tr></thead>
         <tbody>{search.ranking.map(row => <tr key={row.id}>
-          <th scope="row">#{row.rank} · {row.section}<small>{row.document}</small></th>
+          <th scope="row">#{row.rank} · {row.section}<small>{[row.document, row.category, row.section_type].filter(Boolean).join(' · ')}</small></th>
           <td data-method="BM25"><Score value={row.bm25} /></td>
           {hybrid && <td data-method="Cosine"><Score value={row.semantic} /></td>}
           {hybrid && <td data-method="RRF">{row.rrf.toFixed(6)}</td>}
         </tr>)}</tbody>
       </table>
       <p>{hybrid
-        ? 'BM25 measures keyword relevance. Cosine measures semantic similarity. Reciprocal rank fusion (RRF) adds 1 / (60 + rank) for each match. Higher scores rank first.'
-        : 'BM25 ranks keyword matches by relevance. Higher scores rank first.'}</p>
+        ? 'BM25 measures keyword relevance. Cosine measures semantic similarity. Reciprocal rank fusion (RRF) adds 1 / (60 + rank) for each match.'
+        : 'BM25 ranks keyword matches by relevance.'} Higher scores rank first within each preference group.</p>
     </> : <p>{search.mode === 'unavailable' ? 'The knowledge index was unavailable.' : 'No passages matched this scope.'}</p>}
   </details>
 }
