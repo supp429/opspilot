@@ -1,0 +1,428 @@
+"""Run with OPSPILOT_TEST_POSTGRES=1 against the local OpsPilot database."""
+import json
+import os
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+import pandas as pd
+from fastapi.testclient import TestClient
+from psycopg import sql
+
+from app import main, rag
+from app.agents.assistant.schemas import CitedAnswer
+from app.agents.triage import reasoning, run_triage
+from app.api import triage as triage_api
+from app.llm import providers
+from app.rag.citations import Claim
+from app.storage import database as db, fields, history, ingest, records as data, sample_data
+from app.tools.cluster_health import overview
+from tests.support import SampleDataTest
+
+
+@unittest.skipUnless(os.getenv("OPSPILOT_TEST_POSTGRES") == "1", "PostgreSQL integration tests disabled")
+class PostgresTests(SampleDataTest):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, {"OPSPILOT_STORAGE": "postgres"}))
+        original = db.connect
+        name = sql.Identifier("opspilot_test_" + uuid4().hex)
+        with original() as conn:
+            conn.execute(sql.SQL("CREATE SCHEMA {}").format(name))
+
+        def cleanup():
+            with original() as conn:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(name))
+
+        def isolated():
+            conn = original()
+            conn.execute(sql.SQL("SET search_path TO {}").format(name))
+            conn.commit()
+            return conn
+
+        self.addCleanup(cleanup)
+        self.enterContext(patch.object(db, "connect", isolated))
+        self.client = self.enterContext(TestClient(main.app))
+        self.counts = ingest.import_sample()
+        self.alert = history.list_records(source_id="ALR-364742")[0]["record_id"]
+
+    def modify(self, filename, update):
+        path = self.directory / filename
+        frame = pd.read_csv(path, keep_default_na=False)
+        update(frame)
+        frame.to_csv(path, index=False)
+        ingest.import_sample()
+
+    def ask(self, message, env="dev"):
+        response = self.client.post("/api/assistant", json={"message": message, "env": env})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_repeat_import_and_read_without_csv_files(self):
+        revision = data.triage_revision()
+        self.assertEqual(ingest.import_sample(), self.counts)
+        self.assertEqual(data.triage_revision(), revision)
+        self.assertEqual(len(history.list_records()), sum(self.counts.values()))
+        self.assertEqual(len(history.record_history(self.alert)["versions"]), 1)
+        with patch.dict(os.environ, {"OPSPILOT_STORAGE": "csv"}):
+            expected = {k: fields.to_records(sample_data.read_csv(k)) for k in fields.FILES}
+        with patch.object(sample_data, "DATA_DIR", self.directory / "no-files"):
+            for kind in fields.FILES:
+                with self.subTest(kind=kind):
+                    rows = fields.to_records(data._load(kind))
+                    self.assertEqual([{k: v for k, v in row.items() if k not in ("record_id", "record_version")}
+                                      for row in rows], expected[kind])
+            self.assertEqual(self.client.get("/api/overview").json()["storage"], "postgres")
+            self.assertEqual(len(self.ask("Show ImagePullBackOff alerts on aks-dev01")["sources"]), 4)
+            self.assertIn("Likely cause", self.ask("How do we resolve ImagePullBackOff on aks-dev01?")["answer"])
+
+    def test_isolated_cve_assessments_and_preserved_public_metadata(self):
+        cve = "CVE-2025-1974"
+        rows = history.list_records(source_id=cve)
+        public = [r for r in rows if r["record_type"] == "cve"]
+        self.assertEqual(len(public), 1)
+        assessments = [r for r in rows if r["record_type"] == "cve_assessment"]
+        self.assertEqual(len(assessments), 3)
+        self.assertTrue(all(r["advisory_record_id"] == public[0]["record_id"] for r in assessments))
+
+        def update(frame):
+            frame.loc[(frame.advisory_id == cve) & (frame.cluster_id == "aks-dev01"), "triage_status"] = "Investigating"
+
+        self.modify("vulnerabilities.csv", update)
+        for row in rows:
+            versions = history.record_history(row["record_id"])["versions"]
+            self.assertEqual(len(versions), 2 if row["cluster_id"] == "aks-dev01" else 1)
+        self.assertEqual(history.list_records("prod", source_id=cve, cluster="aks-prod01")[0]["status"], "Needs triage")
+        (self.directory / "vulnerabilities.csv").unlink()
+        ingest.import_sample()
+        self.assertEqual(len(history.list_records(kind="cve")), 3)
+        self.assertEqual(history.list_records(kind="cve_assessment"), [])
+        self.assertEqual(overview()["vulnerabilities"], [])
+
+    def test_history_and_reimport_do_not_destroy_evidence(self):
+        result = triage_api.triage("dev")
+        self.assertEqual(result["findings"][0]["alert_names"], ["ImagePullBackOff"])
+        run = history.record_history(self.alert)["runs"][0]
+        record = self.client.get("/api/records?source_id=ALR-364742&env=dev&kind=alert").json()[0]
+        self.assertEqual(record["latest_run_id"], run["run_id"])
+        self.assertEqual(record["triage_status"], "Investigated")
+        self.assertEqual({r["source_id"] for r in run["evidence"]},
+                         {"ALR-364742", "ALR-520172", "ALR-219629", "ALR-177680", "INC0041169", "CHG004033"})
+        for row in run["evidence"]:
+            self.assertEqual(history.record_history(row["record_id"])["runs"][0]["run_id"], run["run_id"])
+        self.assertEqual(triage_api.triage("all")["engine"], "rules")
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 1)
+        result = self.client.post(f"/api/records/{self.alert}/triage?env=dev").json()
+        self.assertEqual(len(result["findings"]), 1)
+        self.assertEqual(result["findings"][0]["investigation_id"], run["investigation_id"])
+        self.assertNotEqual(result["findings"][0]["run_id"], run["run_id"])
+        self.assertIn("Likely cause", self.ask("Run fresh triage for ALR-364742")["answer"])
+        saved = self.ask("Show triage history for ALR-364742")
+        self.assertIn("3 saved triage runs", saved["answer"])
+        self.assertEqual(saved["report"]["count"], 3)
+        self.assertEqual(saved["report"]["runs"][0]["trigger"], "assistant")
+        self.assertIn("scope", self.ask("Run fresh triage for ALR-364742", "prod")["answer"])
+        self.assertEqual(self.client.get(f"/api/records/{self.alert}/history?env=prod").status_code, 404)
+        self.assertEqual(self.client.post(f"/api/records/{self.alert}/triage?env=prod").status_code, 404)
+        self.assertEqual(self.client.get("/api/records?env=prod&source_id=ALR-364742").json(), [])
+
+        def resolve(frame):
+            frame.loc[frame.alertname == "ImagePullBackOff", "status"] = "resolved"
+
+        self.modify("alerts.csv", resolve)
+        self.assertEqual(history.list_records(source_id="ALR-364742")[0]["triage_status"], "Updated since triage")
+        self.assertFalse(triage_api.triage("dev")["findings"])
+        saved = self.client.get(f"/api/records/{self.alert}/history?env=dev").json()
+        self.assertEqual([v["snapshot"]["status"] for v in saved["versions"]], ["resolved", "firing"])
+        self.assertEqual([r["triggered_by"] for r in saved["runs"]], ["assistant", "on_demand", "dashboard"])
+        self.assertEqual({r["version"] for r in saved["runs"]}, {1})
+
+    def test_acknowledgment_is_not_a_new_symptom(self):
+        def scan():
+            return run_triage("dev", trigger="background")["findings"]
+
+        self.assertTrue(scan())
+        self.assertEqual(scan(), [])
+
+        def acknowledge(frame):
+            frame.loc[frame.alert_id == "ALR-364742", "status"] = "acknowledged"
+
+        self.modify("alerts.csv", acknowledge)
+        self.assertEqual(scan(), [])
+
+        def escalate(frame):
+            frame.loc[frame.alert_id == "ALR-364742", "severity"] = "critical"
+
+        self.modify("alerts.csv", escalate)
+        self.assertEqual(len(scan()), 1)
+        self.assertEqual(scan(), [])
+        runs = history.record_history(self.alert)["runs"]
+        self.assertEqual([r["version"] for r in runs], [3, 1])
+        self.assertEqual(runs[0]["finding"]["severity"], "critical")
+        self.assertEqual(runs[0]["triggered_by"], "background")
+
+    def test_failed_import_and_withdrawn_records(self):
+        revision = data.triage_revision()
+        path = self.directory / "alerts.csv"
+        original = path.read_bytes()
+        def duplicate(frame):
+            frame.loc[len(frame)] = frame.iloc[0]
+
+        with self.assertRaisesRegex(ValueError, "Duplicate record"):
+            self.modify("alerts.csv", duplicate)
+        self.assertEqual(data.triage_revision(), revision)
+        path.write_bytes(original)
+        frame = pd.read_csv(path, keep_default_na=False)
+        frame[frame.alert_id != "ALR-364742"].to_csv(path, index=False)
+        ingest.import_sample()
+        self.assertFalse(history.list_records(source_id="ALR-364742"))
+        self.assertFalse(history.record_history(self.alert)["versions"][0]["snapshot"]["present"])
+        path.write_bytes(original)
+        ingest.import_sample()
+        self.assertEqual(history.list_records(source_id="ALR-364742")[0]["record_id"], self.alert)
+        self.assertEqual(len(history.record_history(self.alert)["versions"]), 3)
+
+    def test_concurrent_import_during_reasoning_rejects_the_run(self):
+        generate = reasoning._generate
+
+        def generate_with_update(groups):
+            (self.directory / "as_of.txt").write_text("2026-12-15 23:00:00")
+            ingest.import_sample()
+            return generate(groups)
+
+        with patch.object(reasoning, "_generate", generate_with_update):
+            response = self.client.post("/api/triage/run?env=dev")
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(history.record_history(self.alert)["runs"])
+
+    def test_scoped_knowledge_chat_and_explicit_investigation(self):
+        self.assertEqual(rag.index(), {"documents": 6, "passages": 10, "embeddings": 0})
+        question = "Why is ImagePullBackOff happening on aks-dev01?"
+        first = self.ask(question, "all")
+        self.assertEqual(first["retrieval"], "bm25")
+        trace = first["trace"]
+        self.assertEqual(trace["question"], question)
+        self.assertIn("unauthorized", trace["search"]["query"])
+        self.assertEqual(trace["search"]["categories"], ["access"])
+        self.assertEqual(trace["search"]["environment"], "dev")
+        self.assertEqual(trace["calls"], [])
+        self.assertEqual(len(trace["records"][0]["records"]), 4)
+        self.assertTrue(all(r["bm25"]["score"] > 0 and "semantic" not in r for r in trace["search"]["ranking"]))
+        self.assertNotIn("CASE-102", str(trace))
+        self.assertEqual(first["cluster_id"], "aks-dev01")
+        report = first["report"]
+        self.assertEqual(report["kind"], "investigation")
+        self.assertEqual(report["title"], "Registry access issue suspected")
+        self.assertEqual(report["environment"], "dev")
+        self.assertEqual([e["at"][11:16] for e in report["timeline"]], ["20:24", "20:54", "21:05", "21:10"])
+        self.assertIn("Planned end", report["timeline"][1]["text"])
+        self.assertIn("P3", report["timeline"][-1]["text"])
+        self.assertTrue(first["sources"][report["triage"] - 1]["finding"]["steps"])
+        self.assertEqual([row["namespace"] for row in first["sources"][report["alerts"] - 1]["records"]],
+                         ["payments", "search", "orders", "catalog"])
+        self.assertTrue(report["steps"])
+        self.assertIn("CHG004033", first["answer"])
+        self.assertIn("INC0041169", first["answer"])
+        self.assertIn("Registry authentication", first["answer"])
+        self.assertTrue(all(s["cluster_id"] == "aks-dev01" for s in first["sources"] if s["kind"] != "knowledge"))
+        self.assertTrue(all("cluster_id" not in doc for doc in trace["passages"]))
+        self.assertTrue(all(f"[{n}]" in first["answer"] for n in range(1, len(first["sources"]) + 1)))
+        followup = {"env": "all", "cluster_id": first["cluster_id"],
+                    "history": [{"role": "user", "content": question}]}
+        for message, match in (("How can we resolve this?", "Recovery after access"),
+                               ("Have we seen this before?", "CASE-101")):
+            result = self.client.post("/api/assistant", json={**followup, "message": message}).json()
+            self.assertIn(match, result["answer"])
+            self.assertEqual(result["report"]["timeline"], [])
+            if "resolve" in message:
+                self.assertEqual(result["report"]["kind"], "recovery")
+                self.assertIn("kubectl get events --namespace payments", result["report"]["example"])
+            else:
+                self.assertEqual(result["report"]["kind"], "comparison")
+                self.assertNotIn("example", result["report"])
+                case = result["sources"][result["report"]["summary"]["sources"][0] - 1]
+                self.assertEqual((case["type"], case["platform"], case["environment"]), ("case", "aks", "dev"))
+                self.assertNotIn("cluster_id", case)
+            self.assertNotIn("CASE-102", result["answer"])
+            self.assertTrue(any(s.get("excerpt") for s in result["sources"]))
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 1)
+        response = self.client.post("/api/assistant", json={**followup, "message": "Run fresh triage for ALR-364742"})
+        self.assertIn("Saved fresh triage run", response.json()["answer"])
+        runs = history.record_history(self.alert)["runs"]
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(runs[0]["finding"]["knowledge"][0]["document"], "image-pull.md")
+        rejected = self.ask(question, "prod")
+        self.assertEqual(rejected["sources"], [])
+        self.assertEqual(rejected["trace"]["records"], [])
+        self.assertNotIn("search", rejected["trace"])
+        self.assertEqual(self.ask("Restart the ImagePullBackOff pods")["sources"], [])
+        passages, _ = rag.search("ImagePullBackOff unauthorized", "aks", "test", kind="case")
+        self.assertTrue(passages)
+        self.assertEqual({p["document"] for p in passages}, {"case-tag.md"})
+        self.assertEqual(rag.search("registry", "all", "all", kind="case")[0], [])
+
+    def test_other_clusters_followup_skips_triage_and_preserves_the_investigation(self):
+        rag.index()
+        question = "Why is ImagePullBackOff happening on aks-dev01?"
+        first = self.ask(question, "all")
+        history_turns = [{"role": "user", "content": question}, {"role": "assistant", "content": first["answer"]}]
+        payload = {"env": first["env"], "cluster_id": first["cluster_id"], "history": history_turns,
+                   "message": "Is this issue happening in other clusters?"}
+        with patch.object(triage_api, "get_triage") as triage, patch.object(rag, "image_passages") as search, \
+                patch.object(providers, "current") as provider:
+            reply = self.client.post("/api/assistant", json=payload).json()
+            triage.assert_not_called()
+            search.assert_not_called()
+            provider.assert_not_called()
+        self.assertEqual(reply["answer"], "I found no active ImagePullBackOff alerts on the 11 other clusters in this snapshot.")
+        self.assertIsNone(reply["report"])
+        self.assertEqual(reply["sources"], [])
+        self.assertEqual(reply["cluster_id"], "aks-dev01")
+        self.assertNotIn("aks-dev01", reply["trace"]["checked_clusters"])
+        self.assertEqual(len(reply["trace"]["checked_clusters"]), 11)
+        self.assertFalse(reply["trace"]["calls"])
+        history_turns.extend([{"role": "user", "content": payload["message"]},
+                              {"role": "assistant", "content": reply["answer"]}])
+        recovery = self.client.post("/api/assistant", json={**payload, "message": "How can we resolve this?"}).json()
+        self.assertEqual(recovery["report"]["kind"], "recovery")
+        self.assertEqual(recovery["cluster_id"], "aks-dev01")
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 1)
+
+    def test_other_cluster_matches_respect_environment_and_active_status(self):
+        def add_peers(frame):
+            original = frame[frame.alert_id == "ALR-364742"].iloc[0]
+            for number, (cid, status) in enumerate([("eks-dev01", "acknowledged"), ("ocp-dev01", "resolved"),
+                                                     ("aks-prod01", "firing")], start=1):
+                row = original.copy()
+                row["alert_id"], row["cluster_id"] = f"ALR-99900{number}", cid
+                row["environment"], row["status"] = cid.split("-")[1][:-2], status
+                frame.loc[len(frame)] = row
+
+        self.modify("alerts.csv", add_peers)
+        request = {"env": "dev", "cluster_id": "aks-dev01", "message": "Is it happening elsewhere?",
+                   "history": [{"role": "user", "content": "Run fresh triage for ALR-364742"}]}
+        reply = self.client.post("/api/assistant", json=request).json()
+        self.assertEqual([s["cluster_id"] for s in reply["sources"]], ["eks-dev01"])
+        self.assertIn("eks-dev01", reply["answer"])
+        self.assertNotIn("aks-prod01", str(reply))
+        self.assertEqual(len(reply["trace"]["checked_clusters"]), 3)
+        fleet = self.client.post("/api/assistant", json={**request, "env": "all"}).json()
+        self.assertEqual({s["cluster_id"] for s in fleet["sources"]}, {"eks-dev01", "aks-prod01"})
+        self.assertFalse(history.record_history(self.alert)["runs"])
+
+    def test_trace_retention_is_opt_in_and_independent_of_triage(self):
+        revision = data.triage_revision()
+        self.assertIsNone(self.ask("Cluster health")["trace"]["id"])
+        with db.connect() as conn:
+            self.assertEqual(conn.execute("SELECT count(*) AS n FROM assistant_traces").fetchone()["n"], 0)
+        with patch.dict(os.environ, {"OPSPILOT_SAVE_TRACES": "1"}):
+            reply = self.client.post("/api/assistant", json={
+                "env": "dev", "message": "Health for aks-dev01",
+                "history": [{"role": "user", "content": "Earlier chat text"}],
+            }).json()
+            with db.connect() as conn:
+                row = conn.execute("SELECT * FROM assistant_traces").fetchone()
+                self.assertEqual(row["trace_id"], reply["trace"]["id"])
+                self.assertNotIn("Earlier chat text", str(row))
+                self.assertNotIn("ocp-dev01", str(row))
+                conn.execute("DROP TABLE assistant_traces")
+            with self.assertLogs("app.observability.tracing", level="WARNING"):
+                self.assertIsNone(self.ask("Cluster health")["trace"]["id"])
+        self.assertEqual(data.triage_revision(), revision)
+
+    def test_hybrid_search_and_hosted_failure_fallback(self):
+        # Exercise PostgreSQL vector distance and BM25 without sending data outside the test.
+        def fixture_vectors(texts):
+            return [[1., 0.] + [0.] * 1534 if "unauthorized" in text else [0., 1.] + [0.] * 1534
+                    for text in texts]
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch.object(
+                providers.Provider, "embed", side_effect=fixture_vectors) as embed:
+            self.assertEqual(rag.index()["embeddings"], 10)
+            self.assertEqual(rag.index()["embeddings"], 10)
+            self.assertEqual(embed.call_count, 1)
+            passages, mode = rag.search("unauthorized", "aks", "dev", categories=["access"])
+            self.assertEqual(mode, "hybrid")
+            self.assertEqual({r["document"] for r in passages[:2]}, {"image-pull.md", "case-registry.md"})
+            with patch("app.agents.assistant.guidance._gpt", side_effect=ValueError("invalid response")), patch.object(
+                    reasoning, "_llm_reason", return_value=None):
+                result = self.ask("Why is ImagePullBackOff happening on aks-dev01?")
+                self.assertEqual(result["engine"], "retrieval")
+                self.assertEqual(result["retrieval"], "hybrid")
+            with patch.dict(os.environ, {"LLM_PROVIDER": "openrouter", "OPENROUTER_API_KEY": "router-test"}):
+                embed.reset_mock()
+                self.assertEqual(rag.index()["embeddings"], 10)
+                embed.assert_not_called()
+                with patch.dict(os.environ, {"EMBEDDING_MODEL": "another/model"}):
+                    self.assertEqual(rag.search("registry", "aks", "dev")[1], "bm25")
+                    embed.assert_not_called()
+                    self.assertEqual(rag.index()["embeddings"], 10)
+                    self.assertEqual(len(embed.call_args.args[0]), 10)
+                    self.assertEqual(rag.search("registry", "aks", "dev")[1], "hybrid")
+                rag.index()
+            embed.side_effect = TimeoutError()
+            rows, mode = rag.search("unauthorized", "aks", "dev")
+            self.assertTrue(rows)
+            self.assertEqual(mode, "bm25")
+
+    def test_openrouter_investigation_and_history(self):
+        def respond(prompt):
+            if isinstance(prompt, str):
+                from unittest.mock import Mock
+                finding = Mock()
+                finding.model_dump.return_value = {
+                    "index": 0, "title": "Registry issue", "likely_cause": "Check registry permissions.",
+                    "impact": "Image pulls failed.", "steps": ["Verify identity."], "confidence": "medium",
+                }
+                return Mock(findings=[finding])
+            return CitedAnswer(
+                summary=Claim(text="Pulls were denied.", sources=[1]),
+                assessment=Claim(text="Access may be missing.", sources=[5, 1]),
+                steps=[Claim(text="Check registry permissions.", sources=[5])])
+
+        with patch.dict(os.environ, {"LLM_PROVIDER": "openrouter", "OPENROUTER_API_KEY": "router-test"}), patch(
+                "langchain_openai.ChatOpenAI") as chat, patch("langchain_openai.OpenAIEmbeddings") as embeddings:
+            embeddings.return_value.chunk_size = 100
+            embeddings.return_value.client.create.side_effect = lambda input, **kw: SimpleNamespace(
+                usage=None, data=[SimpleNamespace(index=i, embedding=[1.] + [0.] * 1535) for i in range(len(input))])
+            invoke = chat.return_value.with_structured_output.return_value.invoke
+            invoke.side_effect = lambda prompt: dict(parsed=respond(prompt), parsing_error=None,
+                raw=SimpleNamespace(usage_metadata={"total_tokens": 123}, response_metadata={}))
+            rag.index()
+            with patch.dict(os.environ, {"OPSPILOT_SAVE_TRACES": "1"}):
+                result = self.ask("Run fresh triage for ALR-364742")
+            self.assertEqual(result["engine"], "openrouter")
+            self.assertEqual(result["model"], "openai/gpt-5.4-mini")
+            self.assertEqual(result["retrieval"], "hybrid")
+            self.assertEqual([s["kind"] for s in result["sources"]],
+                             ["alert", "knowledge", "incident", "change", "triage"])
+            report = result["report"]
+            self.assertEqual(report["kind"], "investigation")
+            self.assertEqual(report["steps"][0]["sources"], [2])
+            self.assertEqual(report["assessment"]["sources"], [2, 1])
+            self.assertTrue(result["sources"][report["triage"] - 1]["triggered_now"])
+            trace = result["trace"]
+            self.assertEqual([c["purpose"] for c in trace["calls"]], ["embedding", "triage", "embedding", "answer"])
+            self.assertEqual(trace["calls"][-1]["total_tokens"], 123)
+            self.assertNotIn("cost_usd", trace["calls"][-1])
+            self.assertEqual(trace["citations"], [s["id"] for s in result["sources"]])
+            self.assertEqual(trace["passages"][0]["id"], trace["citations"][1])
+            self.assertGreater(len(trace["passages"]), 1)
+            supplied = json.loads(invoke.call_args.args[0][1][1])["evidence"]
+            self.assertEqual(list(supplied.values()), trace["records"] + trace["passages"])
+            for r in trace["search"]["ranking"]:
+                self.assertAlmostEqual(r["rrf"], 1 / (60 + r["bm25"]["rank"]) + 1 / (60 + r["semantic"]["rank"]))
+                self.assertAlmostEqual(r["semantic"]["score"], 1)
+            with db.connect() as conn:
+                saved_trace = conn.execute("SELECT * FROM assistant_traces WHERE trace_id=%s", (trace["id"],)).fetchone()
+            self.assertEqual(saved_trace["trace"], {k: v for k, v in trace.items() if k != "id"})
+            self.assertEqual(saved_trace["answer"], result["answer"])
+            saved = history.record_history(self.alert)["runs"][0]
+            self.assertEqual(saved["engine"], "openrouter")
+            self.assertEqual(saved["model"], result["model"])
+            self.assertNotIn("router-test", str(saved) + str(result))
+            for factory in [chat, embeddings]:
+                for call in factory.call_args_list:
+                    self.assertEqual(call.kwargs["base_url"], "https://openrouter.ai/api/v1")
+                    self.assertEqual(call.kwargs["api_key"], "router-test")

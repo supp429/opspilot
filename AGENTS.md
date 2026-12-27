@@ -40,22 +40,100 @@ assignments and triage statuses are simulated. Do not add real company systems, 
 
 ## Roadmap
 
-1. **Done:** a read-only triage agent reading CSV files, plus the dashboard and scoped chat assistant.
+1. **Done:** a dashboard, scoped assistant and read-only triage agent backed by PostgreSQL.
 2. Live data from a Kubernetes/OpenShift MCP server, read-only.
-3. RAG over runbooks and past incidents (replaces `backend/app/knowledge.py`).
+3. **Week 2:** cited retrieval for ImagePullBackOff. Extend coverage to additional alert types later.
 4. ServiceNow integration for incidents and changes. Any write needs human approval first.
 5. More agents (remediation, change risk, capacity) under a supervisor.
 6. A CVE agent to refresh the official Kubernetes feed and assess applicability against inventory.
    The current CVE card uses a saved public feed selection with simulated cluster matches.
 
-The agent stays read-only until a phase explicitly adds writes with an approval step.
+The long-term goal is autonomous investigation with human-approved remediation.
+OpsPilot investigates independently, proposes a specific change and waits for an
+operator's approval. It then executes only the approved action on the approved target
+and checks fresh evidence to determine whether the issue has cleared. If recovery
+cannot be verified, report what remains unresolved.
+
+Keep external systems read-only until a phase explicitly implements approval and
+execution. OpsPilot can persist its own records and investigation history.
+
+## Assistant and triage design
+
+- The assistant uses a hybrid approach. Answer from current evidence, existing findings
+  and retrieved knowledge when sufficient. Offer a fresh investigation when needed and
+  invoke triage when the operator explicitly requests it.
+- Keep **View reasoning and sources** tied to the exact evidence for each answer.
+  Show the scoped records, query, rankings, passages, citations and measured usage.
+  Exclude private model reasoning and raw provider payloads. Never replay the trace
+  in chat history. PostgreSQL trace retention is opt-in via `OPSPILOT_SAVE_TRACES=1`
+  in the server process. Keep audit data separate from triage history and RAG.
+- Preserve the plain-text chat answer alongside structured reports. Build scoped tables,
+  totals and timelines from records. Let GPT draft cited summaries, assessments and checks.
+  Validate the source numbers before rendering. Keep historical case scope independent of
+  the current cluster. Treat planned change windows as leads and never execute example commands.
+- The triage agent has two read-only modes. In the background it investigates active
+  alerts autonomously, even when nobody has the dashboard or chat open. On demand, the
+  assistant or another agent can request an investigation of a specific alert or group
+  within its scope.
+- Continue monitoring acknowledged alerts until resolution. Reinvestigate them
+  automatically only when severity, symptoms or relevant evidence change.
+  Acknowledgment alone does not trigger another run. On-demand triage remains available.
+- Both modes use the same investigation logic and return findings with supporting
+  evidence and citations. Neither mode changes clusters or incident records.
+
+## Operational records and triage history
+
+- PostgreSQL is the central operational store. CSVs supply the initial sample import
+  and explicit reimports. The dashboard, assistant and agents read the database.
+  Keep CSV mode available for isolated tests and lightweight demos.
+- Use a shared records table with common fields and JSONB attributes. Add dedicated
+  detail tables when a record type needs them. Keep operational history separate from
+  the reviewed material used for RAG.
+- Persist every alert, incident, change, CVE and future operational item as a record
+  in PostgreSQL, including items that have never been triaged. Retain the source
+  identity so repeated imports can update the same record.
+- Link each background or on-demand investigation to the records it examined. A single
+  investigation can cover several records, and each record can have many investigations.
+  Preserve earlier findings and the evidence used for each run.
+- Keep public CVE advisory information separate from each cluster's simulated assessment.
+  Triage on one cluster must not change the status of another cluster's assessment.
 
 ## Week 2 RAG design
 
+- Run `uv run python -m app.rag` from `backend/` to index reviewed Markdown under
+  `knowledge/runbooks/` and `knowledge/resolved_incidents/`. Keep unreviewed material
+  in `knowledge/drafts/`. Use unique, stable filenames across collections so citations
+  survive folder moves. Keep incident comparisons separate from current observations.
+- Use OpenRouter for generation and embeddings via `langchain-openai`. Set
+  `LLM_PROVIDER=openrouter` with `OPENROUTER_API_KEY` in the environment or ignored
+  root `.env`. Support direct OpenAI with `LLM_PROVIDER=openai` and `OPENAI_API_KEY`.
+  Default to `openai/gpt-5.4-mini` and `openai/text-embedding-3-small` (1,536 dimensions).
+  Use `LLM_MODEL` and `EMBEDDING_MODEL` for overrides. Keep model spaces separate.
+  With no key, keep BM25 and directly cited excerpts available. Label the
+  retrieval mode and answer engine separately. Never invent a citation.
+- Fuse the top ten scoped keyword and cosine-distance results using Reciprocal
+  Rank Fusion. Pass at most five sections to GPT. Keep the exact retrieved runbook
+  passages with fresh image-pull triage findings.
+- Use the existing sample alerts, incidents and changes as evidence for triage. Start with
+  the `ImagePullBackOff` investigation on `aks-dev01`.
+- Split sample runbooks and resolved incident notes into passages, embed and store them,
+  then retrieve relevant passages to generate cited answers about likely causes and recovery.
+- Run PostgreSQL locally in one Docker container for the Week 2 RAG demo. Use `pgvector`
+  for semantic search and `pg_textsearch` for BM25 keyword search in the same database.
+- Limit hybrid search to passages applicable to the platform and environment. Combine BM25
+  matches for alert names and error messages with semantic matches for similar symptoms.
+  Keep the source and section of each passage so operators can check the citations.
 - Use hosted GPT for the training demo. Production should also use a hosted model service,
   such as Azure OpenAI. The production knowledge database and retrieval software must be
   open source and support self-hosting without a vendor subscription.
-- For the sample investigation, use a five-minute freshness window for dependency observations.
+
+## Dependency tracing after Week 2
+
+- Trace dependencies in both directions. Identify shared infrastructure behind failing workloads
+  and list applications, pods, namespaces and clusters that depend on a changed resource, including
+  workloads with no alerts. Use inventory or configuration to confirm links. Show leads from incident
+  notes and alert patterns as suggested checks with their sources.
+- Use a five-minute freshness window for dependency observations.
   At the start of triage, recheck a dependency if its last successful verification predates the
   failure or is older than five minutes. Reuse the observation for follow-ups within that window
   unless a relevant change or conflicting evidence calls it into question.
@@ -65,9 +143,10 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
 ## Stack (approved)
 
 - **Backend:** Python 3.12+, FastAPI, pandas. Managed with `uv` (`pyproject.toml`, `uv.lock`).
-- **Agent:** LangGraph. Graph is `load_context -> correlate -> reason -> rank` in `backend/app/agent.py`.
-  Uses Claude through `langchain-anthropic` when `ANTHROPIC_API_KEY` is set, otherwise the rules in
-  `backend/app/knowledge.py`. The UI shows which engine ran.
+- **Operations database:** PostgreSQL 18 in Docker Compose, Psycopg 3 and python-dotenv.
+- **Agents:** LangGraph. The assistant runs `select_context -> respond`. Triage runs
+  `load_context -> correlate -> reason -> rank`. Preserve legacy Claude support and
+  the fallback rules in `backend/app/agents/triage/playbooks.py`. The UI shows which engine ran.
 - **Frontend:** React 19, Vite 8, Recharts 3, lucide-react. Node 20.19+.
 - **UI theme:** Adminator v4.5.1 by Colorlib, MIT licensed. Its SCSS is vendored unchanged in
   `frontend/src/vendor/adminator/` with its LICENSE. Keep the footer credit. Build UI with Adminator's
@@ -77,22 +156,42 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
 
 ## Layout
 
-    .agents/skills/            project coding-assistant skills; see its README.md to add one
-    backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
-    backend/app/agent.py       LangGraph triage agent
-    backend/app/assistant.py   read-only chat over scoped dashboard evidence
-    backend/app/knowledge.py   runbook rules (RAG later)
-    backend/app/main.py        FastAPI API, also serves frontend/dist
-    data/                      sample CSVs and generate_sample_data.py
-    frontend/src/              React app (App.jsx, views.jsx, ui.jsx, app.css)
+    .agents/skills/                 project coding-assistant skills
+    backend/app/main.py             FastAPI assembly and frontend serving
+    backend/app/api/                HTTP routes, scope checks and dashboard cache
+    backend/app/agents/assistant/   chat routing, investigation reports and replies
+    backend/app/agents/triage/      correlation, reasoning, playbooks and ranking
+    backend/app/tools/              shared read-only operational queries
+    backend/app/rag/                chunking, indexing, hybrid retrieval and citations
+    backend/app/storage/            records, sample import, history and SQL in sql/
+    backend/app/llm/                hosted model selection and embeddings
+    backend/app/observability/      model usage and optional answer traces
+    backend/app/workers/            independent background monitor
+    backend/app/core/               shared paths, scope definitions and exceptions
+    backend/tests/                  agents, API, RAG, providers and PostgreSQL integration
+    data/                           sample CSVs and generate_sample_data.py
+    knowledge/                      runbooks and resolved incidents
+    frontend/src/App.jsx            navigation, dashboard and chat session
+    frontend/src/features/          overview, assistant, triage, alerts and incidents
+    frontend/src/components/        shared UI and formatting
+    frontend/src/services/          API client and dashboard loading
+
+Keep each agent's graph, prompts and schemas in its package. Use the public
+`app.agents.assistant.run_assistant` and `app.agents.triage.run_triage` functions
+from callers. Keep FastAPI dependencies in the API layer and application entry point.
+Keep the `app.ingest`, `app.rag` and `app.monitor` commands working.
 
 ## Run
 
-    cd backend && uv sync
+    # Set OPSPILOT_DB_PASSWORD in the ignored root .env as described in README.md.
+    docker compose up -d --build --wait db
+    cd backend && uv sync && uv run python -m app.ingest
+    uv run python -m app.rag
     cd ../frontend && npm install && npm run build
     cd ../backend && uv run uvicorn app.main:app --port 8000    # http://localhost:8000
 
 Dev mode: `npm run dev` in `frontend/` (port 5173, proxies `/api` to 8000).
+Run `uv run python -m app.monitor` separately from `backend/` for background triage.
 
 ## Sample data conventions
 
@@ -124,24 +223,32 @@ Dev mode: `npm run dev` in `frontend/` (port 5173, proxies `/api` to 8000).
 - Both card filters use already loaded data without API calls, page loading states or scroll resets.
   Cluster totals, incidents (P1/P2/P3 order) and CVEs always cover all environments. Show real CVEs
   with clearly simulated applicability and triage states, plus links to the official advisories.
-- Keep Overview alongside a dedicated Assistant page with an Overview question launcher and contextual
-  Ask actions. Chat is read-only, scoped by environment/cluster, with source links and data timestamps.
-  Changing an assistant cluster scope clears chat and cancels old requests; card filters do not affect
-  chat. Claude is optional; offline replies use data lookup. General chat starts across all environments.
+- Keep the Assistant page focused on chat. Omit the dashboard heading, reload controls, storage labels
+  and scope dropdowns. Keep the composer visible while replies scroll. Put source links, model details
+  and data timestamps under **View reasoning and sources**.
+- General chat starts across all environments. Use the Overview launcher, contextual Ask actions or a
+  question naming a cluster or environment to narrow scope. Display active scope as text. **New chat**
+  clears the conversation and cancels pending requests. Overview filters are independent of chat.
+  Chat stays read-only. Claude is optional and offline replies use data lookup.
+- For follow-ups asking whether an issue is happening on other clusters, compare firing and
+  acknowledged alerts by alert name within the allowed environment. Keep the original cluster in
+  focus, give a short snapshot-based answer and show coverage in the trace. Skip triage and RAG.
 - Status is never color alone: always a marker or badge plus a word.
 - Critical counts are red, even where Adminator would use its green emphasis.
 - The alerts view shows **Active alerts**: firing and acknowledged, with an explicit status badge.
-  Overview alert KPIs, cluster status and triage continue to use firing alerts only.
+  Overview alert KPIs and cluster status use firing alerts only. Background triage follows
+  the acknowledged-alert policy above.
 - Explicit dashboard reloads hide old data while loading. Superseded requests are cancelled and
   cannot update the dashboard. Local card filters do not reload dashboard data.
 
 ## Data refresh and checks
 
-- Triage caches results per environment for up to 60 seconds. Changes to alerts, incidents,
-  changes or `as_of.txt` invalidate the cache immediately on the next request. Run triage always
-  bypasses the cache and refreshes the dashboard. If source files change during analysis, the API
-  asks the user to reload instead of returning potentially inconsistent findings.
+- Triage caches results per environment for up to 60 seconds. Database imports invalidate
+  the cache when the snapshot changes. CSV mode tracks file changes directly. The dashboard
+  can reuse saved findings for unchanged evidence. Run triage forces fresh analysis and
+  refreshes the dashboard. Reject results if inputs change during analysis.
 - Backend regression checks: `cd backend && uv run python -m unittest discover -s tests -v`.
-  Tests use temporary sample data and disable Claude calls.
+  Tests use temporary sample data and mock provider calls. Set `OPSPILOT_TEST_POSTGRES=1`
+  to include integration tests in isolated temporary schemas on the local database.
 - Frontend regression checks: `cd frontend && npm test`. Uses Node's built-in test runner.
 - Build check: `cd frontend && npm run build`.
