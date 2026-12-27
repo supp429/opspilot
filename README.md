@@ -35,6 +35,8 @@
 - **Cited guidance.** Trace recommendations to runbooks and past incidents.
 - **Investigation history.** Compare findings over time and review the evidence behind each one.
 - **Vulnerability review.** Prioritize advisories by severity and see how to check for exposure.
+- **Autonomous CVE triage (planned).** OpsPilot will assess newly published CVEs against cluster inventory, propose fixes and apply them to affected components.
+- **Human-in-the-loop approval (planned).** Every write to a cluster or connected system will require explicit human approval of the action and its target.
 - **MCP integrations (planned).** Connect to ServiceNow for incident management and Dynatrace for monitoring.
 
 ## Local development
@@ -149,8 +151,6 @@ indexing, data imports and API details.
   recommendations against resolved incidents.
 - **Vulnerability assessment.** Refresh the official Kubernetes CVE feed automatically
   and check applicability against component inventory.
-- **ServiceNow integration.** Connect investigations to incident and change workflows
-  with operator approval for updates.
-- **Human-approved remediation.** Coordinate specialized agents to assess risk and
-  capacity, propose a change, execute the approved action on the approved target and
-  verify recovery.
+- **ServiceNow integration.** Connect investigations to incident and change workflows.
+- **Multi-agent remediation.** Coordinate specialized agents to assess risk and
+  capacity, propose changes, apply them and verify recovery.
