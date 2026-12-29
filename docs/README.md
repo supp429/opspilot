@@ -31,7 +31,7 @@ pgvector similarity search in PostgreSQL.
 ### Implementation and design
 
 - [OpsPilot overview and local setup](https://github.com/supp429/opspilot/blob/main/README.md)
-- [RAG database architecture and hybrid search diagram](week2/rag_database_architecture.md)
+- [RAG database architecture, ingestion and hybrid search](week2/rag_database_architecture.md)
 - [Chunking, indexing and retrieval code](https://github.com/supp429/opspilot/tree/main/backend/app/rag)
 - [Overview refactoring and assistant integration](week2/overview_and_assistant_summary.md)
 - [How the assistant and triage agent work together](week2/project_analysis.md)

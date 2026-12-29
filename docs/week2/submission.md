@@ -62,5 +62,5 @@ the source text.
 The assistant can save triage findings without adding them to the reviewed knowledge
 corpus. The operator remains responsible for confirming the cause and applying any fix.
 
-See the [database architecture and hybrid search diagram](rag_database_architecture.md)
-for the retrieval flow.
+See the [RAG database architecture](rag_database_architecture.md) for the ingestion
+and hybrid search diagrams, plus a proposed LangGraph workflow for indexing.
