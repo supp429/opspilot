@@ -14,20 +14,31 @@ The Phase 1 overview and the owner's approach to vibe coding:
 
 ## Week 2
 
-Week 2 covers the Overview redesign, assistant integration and retrieval-augmented generation.
+### How OpsPilot uses RAG
 
-- [Week 2 submission and guided RAG investigation](week2/submission.md)
-- [Frontend product assessment and next steps](week2/frontend_assessment.md)
-- [Overview refactoring and assistant integration](week2/overview_and_assistant_summary.md)
-- [Project analysis: agent and assistant](week2/project_analysis.md)
+**[One-page PDF](week2/OpsPilot-Week-2-Corpus-and-RAG.pdf)** · [Markdown](week2/corpus_and_rag.md) · [Guided investigation](week2/submission.md)
+
+Four sample workloads on `aks-dev01` report `ImagePullBackOff` with the same error,
+`registry pull unauthorized`. The walkthrough shows how the assistant uses that evidence
+to recommend registry access checks and how to verify each citation.
+
+The [reviewed corpus](https://github.com/supp429/opspilot/tree/main/knowledge) pairs three
+runbooks with three simulated incidents covering registry access, missing image tags and
+OpenShift operator failures. LangChain splits the documents into ten passages. OpsPilot
+filters them by platform and environment, then combines BM25 keyword search with
+pgvector similarity search in PostgreSQL.
+
+### Implementation and design
+
+- [OpsPilot overview and local setup](https://github.com/supp429/opspilot/blob/main/README.md)
 - [RAG database architecture and hybrid search diagram](week2/rag_database_architecture.md)
-- [OpsPilot future work mind map](week2/OpsPilot-future-work-mindmap.pdf)
+- [Chunking, indexing and retrieval code](https://github.com/supp429/opspilot/tree/main/backend/app/rag)
+- [Overview refactoring and assistant integration](week2/overview_and_assistant_summary.md)
+- [How the assistant and triage agent work together](week2/project_analysis.md)
 
-### Action items
+### Archive
 
-- [ ] Discuss and create starter runbooks for Kubernetes and OpenShift to seed the Week 2 RAG knowledge base.
-  Consider `ImagePullBackOff` on Kubernetes and a degraded cluster operator on OpenShift. For each topic we
-  choose, document the symptoms, diagnostic checks, and evidence an operator should collect to confirm recovery.
+- [Frontend assessment and screenshots before the redesign](week2/archive/frontend_assessment.md)
 
 ## Week 4
 
@@ -37,8 +48,7 @@ Week 2 covers the Overview redesign, assistant integration and retrieval-augment
 
 ## Future work
 
-- [Resume the frontend review](week2/frontend_assessment.md#start-here)
-  with the proposed Overview layout, current screenshots and first iteration checklist.
+- [OpsPilot future work mind map](future/OpsPilot-future-work-mindmap.pdf)
 - [Deep Agents framework usage](future/deep_agents_framework_usage.md)
   covers the proposed investigation supervisor, human-approved remediation and Week 4 evaluations.
 - [Graph RAG for dependency tracing and impact analysis](future/graph_rag.md)

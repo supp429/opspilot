@@ -1,5 +1,7 @@
 # OpsPilot | Week 2 RAG submission
 
+[OpsPilot overview (main README)](https://github.com/supp429/opspilot/blob/main/README.md) · [How OpsPilot uses RAG (one-page PDF)](OpsPilot-Week-2-Corpus-and-RAG.pdf)
+
 ## Investigating an image pull failure
 
 Four workloads on the development cluster `aks-dev01` report `ImagePullBackOff`.
@@ -29,8 +31,8 @@ documents, ten passages and ten embeddings. Hosted calls can incur charges.
 Without a key, `uv run python -m app.rag --keywords-only` enables BM25 search
 and directly cited excerpts.
 
-Open [OpsPilot](http://localhost:8000). To reproduce the screenshot, choose **Dev** in
-**Needs immediate attention** and **Cluster health**. Open **Assistant** and select
+Open [OpsPilot](http://localhost:8000). Choose **Dev** in **Needs immediate attention**
+and find `aks-dev01` in the **Development** group under **Clusters**. Open **Assistant** and select
 **New chat** to start across all environments. Keep the following questions in one
 conversation.
 
@@ -40,7 +42,7 @@ conversation.
 | How can we resolve this? | Look for checks on the pull identity, registry permissions and credential references, then steps to verify recovery. |
 | Have we seen this before? | Compare the symptoms with **CASE-101**, a past incident after a credential rotation. That incident suggests a check. It does not establish the current cause. |
 | Is this issue happening in other clusters? | The supplied snapshot has no active alerts of the same type on the other 11 clusters. Check which clusters the assistant examined. |
-| Run fresh triage for ALR-364742 | Open **Alerts**, find this alert and choose **History** to inspect the saved finding and its evidence. |
+| Run fresh triage for ALR-364742 | Open **Alerts**, search for this ID, select the alert name and choose **History** to inspect the saved finding and its evidence. |
 
 ## Verify the RAG pipeline
 

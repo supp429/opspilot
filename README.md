@@ -1,4 +1,24 @@
-# OpsPilot, Phase 1
+# OpsPilot documentation
+
+[OpsPilot overview](https://github.com/supp429/opspilot/blob/main/README.md) · [Local setup](https://github.com/supp429/opspilot/blob/main/README.md#local-development) · [Weekly documentation](docs/README.md)
+
+## Week 2 submission
+
+**Why are four workloads on `aks-dev01` failing to pull their images?**
+
+The Week 2 investigation shows how OpsPilot uses retrieval-augmented generation (RAG)
+to answer that question. The assistant compares current alerts with reviewed runbooks
+and past incidents, then cites the passages behind its recommended checks.
+
+1. **[Read the one-page brief](docs/week2/OpsPilot-Week-2-Corpus-and-RAG.pdf)** or [open the Markdown version](docs/week2/corpus_and_rag.md).
+2. [Follow the investigation](docs/week2/submission.md) to reproduce the example and check the citations.
+3. [Explore the architecture and supporting documents](docs/README.md#week-2).
+
+Use the [main branch](https://github.com/supp429/opspilot/tree/main) to run the Week 2 investigation.
+The application files on this branch preserve the Phase 1 snapshot.
+
+<details>
+<summary>Phase 1 setup and project notes</summary>
 
 One read-only triage agent (LangGraph) plus a dashboard, fed by CSV files.
 
@@ -20,7 +40,7 @@ Set `ANTHROPIC_API_KEY` to have Claude write the triage findings. Without it the
 ## Layout
 
 - `.agents/skills/`: project coding-assistant workflows. See the [skills guide](.agents/skills/README.md) to add one.
-- `docs/week1/`: project brief, architecture diagram, screenshots and vibe coding approach. See the [weekly documentation index](docs/README.md); next week's material goes in `docs/week2/`.
+- [Week 1 documentation](docs/week1/README.md) includes the project brief, architecture diagram, screenshots and vibe coding approach.
 - `data/`: clusters, nodes, alerts, incidents, changes CSVs, plus `as_of.txt` (the "now" for sample data)
 - `backend/app/data.py`: the only place that reads CSVs. Swap it for MCP and ServiceNow calls later.
 - `backend/app/agent.py`: load_context, correlate, reason, rank
@@ -63,3 +83,5 @@ built-in runner to check request cancellation, late responses and error recovery
 3. RAG over environment-specific sample runbooks and past incidents
 4. ServiceNow incident and change integration, with approval before any write
 5. More agents (remediation, change-risk, capacity) with a supervisor
+
+</details>

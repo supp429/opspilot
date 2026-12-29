@@ -183,7 +183,7 @@ each status only when the backend can support it.
 | Verified | Fresh evidence confirms recovery. |
 
 The longer-term workflow is detection, investigation, recommendation, human approval,
-remediation, verification and learning. See the [agent framework discussion](../future/deep_agents_framework_usage.md).
+remediation, verification and learning. See the [agent framework discussion](../../future/deep_agents_framework_usage.md).
 
 ## Navigation and knowledge management
 
