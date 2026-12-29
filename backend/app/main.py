@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import assistant, dashboard, records, triage
+from app.api import assistant, dashboard, records, triage, workspace
 from app.core.config import DIST
 from app.core.exceptions import SnapshotChanged, StoreUnavailable
 from app.rag.vectors import close_pool
@@ -27,6 +27,7 @@ app.include_router(dashboard.router)
 app.include_router(records.router)
 app.include_router(triage.router)
 app.include_router(assistant.router)
+app.include_router(workspace.router)
 
 
 @app.exception_handler(StoreUnavailable)

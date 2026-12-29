@@ -99,7 +99,7 @@ export function RecordAnswer({ message }) {
     <div className="report-header"><h2>{headings[report.kind]}</h2></div>
     <div className="report-scope">{cluster || (env === 'all' ? 'All environments' : env.toUpperCase())} · {report.rows.length} {report.kind}{report.rows.length === 1 ? '' : 's'}</div>
     <Summary report={report} />
-    {message.model && <p>{message.content}</p>}
+    {(message.model || message.hasSummary) && <p>{message.content}</p>}
     <RecordTable report={report} />
   </div>
 }

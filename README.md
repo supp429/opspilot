@@ -19,25 +19,37 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#local-development">Local development</a> ·
   <a href="#project-layout">Project layout</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
 
-![OpsPilot fleet dashboard showing cluster health, open incidents by priority and the triage agent’s findings](assets/opspilot-dashboard.png)
+<p align="center">
+  <a href="assets/opspilot-dashboard.png">
+    <img src="assets/opspilot-dashboard.png" width="600" alt="OpsPilot Overview in dark mode showing fleet health, the top-ranked finding, clusters grouped by environment, open incidents and CVEs to review">
+  </a>
+</p>
 
 ## Features
 
-- **Fleet health.** See which Kubernetes and OpenShift clusters need attention across all environments.
-- **Autonomous triage.** OpsPilot investigates active alerts and updates findings as conditions change.
-- **AI assistant.** Ask what changed, which workloads are affected and what to check next.
-- **Continuous self-learning.** OpsPilot learns from reviewed runbooks and incident resolutions as your team adds them to the knowledge base.
-- **Cited guidance.** Trace recommendations to runbooks and past incidents.
-- **Investigation history.** Compare findings over time and review the evidence behind each one.
-- **Vulnerability review.** Prioritize advisories by severity and see how to check for exposure.
-- **Autonomous CVE triage (planned).** OpsPilot will assess newly published CVEs against cluster inventory, propose fixes and apply them to affected components.
-- **Human-in-the-loop approval (planned).** Every write to a cluster or connected system will require explicit human approval of the action and its target.
-- **MCP integrations (planned).** Connect to ServiceNow for incident management and Dynatrace for monitoring.
+- **Fleet health.** Compare Kubernetes and OpenShift clusters across production, test and development. See which issues need immediate attention.
+- **Alerts and incidents.** Search and filter by cluster, environment, status, severity or priority. Spot unassigned incidents and open related investigations.
+- **Autonomous triage.** OpsPilot groups related alerts and ranks findings by urgency. Investigations run automatically when evidence changes or on demand.
+- **AI assistant.** Ask what changed and which workloads are affected without leaving an alert or incident. Resume saved conversations from the investigation.
+- **Investigation history.** Compare runs and inspect the exact alerts, incidents and changes behind each recommendation.
+- **Agent activity.** Check the last successful scan, review recent investigations and see which firing alerts fall outside the ranked findings.
+- **Knowledge Base and cited guidance.** Search reviewed runbooks and resolved incidents by platform and environment. Follow a citation to the exact passage behind a recommendation.
+- **Continuous self-learning.** OpsPilot draws on new runbooks and incident resolutions as your team reviews and publishes them.
+- **Vulnerability review.** Prioritize Kubernetes CVEs by severity, see which clusters need an exposure check and open the official advisory.
+
+## Architecture
+
+<p align="center">
+  <a href="assets/opspilot-architecture.png">
+    <img src="assets/opspilot-architecture.svg" width="100%" alt="The assistant and background monitor share a LangGraph triage agent. Both agents use PostgreSQL for operational records and knowledge retrieval, with optional hosted GPT. Live MCP integrations and human-approved remediation are planned.">
+  </a>
+</p>
 
 ## Local development
 
@@ -145,12 +157,16 @@ indexing, data imports and API details.
 
 ## Roadmap
 
-- **Live cluster integrations.** Connect Kubernetes and OpenShift through the Model
-  Context Protocol (MCP) and trace dependencies across workloads and infrastructure.
+- **MCP integrations.** Use the Model Context Protocol (MCP) to connect to Kubernetes
+  and OpenShift for live cluster data, Dynatrace for monitoring and ServiceNow for
+  incident and change management.
+- **Dependency tracing.** Identify shared infrastructure behind failures and see
+  which workloads a change could affect.
 - **Broader investigation coverage.** Expand the runbook library and evaluate agent
   recommendations against resolved incidents.
-- **Vulnerability assessment.** Refresh the official Kubernetes CVE feed automatically
-  and check applicability against component inventory.
-- **ServiceNow integration.** Connect investigations to incident and change workflows.
+- **Autonomous CVE triage.** Monitor the official Kubernetes CVE feed, check new
+  advisories against cluster inventory and propose fixes for affected components.
+- **Human-in-the-loop approval.** Require explicit human approval of the action and
+  its target before every write to a cluster or connected system.
 - **Multi-agent remediation.** Coordinate specialized agents to assess risk and
-  capacity, propose changes, apply them and verify recovery.
+  capacity, apply approved fixes and verify recovery.

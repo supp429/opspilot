@@ -524,3 +524,93 @@ class PostgresTests(SampleDataTest):
                 for call in factory.call_args_list:
                     self.assertEqual(call.kwargs["base_url"], "https://openrouter.ai/api/v1")
                     self.assertEqual(call.kwargs["api_key"], "router-test")
+
+    def test_monitor_reports_no_change_failures_and_late_completions(self):
+        from app.storage import activity
+        from app.workers import monitor
+
+        def status():
+            return self.client.get("/api/activity").json()["monitor"]
+
+        self.assertEqual(status()["status"], "No scans reported")
+        with patch.object(monitor, "run_triage", return_value={"alerts_considered": 9, "findings": []}):
+            monitor.scan(once=True)
+        good = status()
+        self.assertEqual(good["status"], "One-time scan complete")
+        self.assertEqual((good["alerts_checked"], good["findings_saved"]), (9, 0))
+        previous = activity.start_scan(False)
+        current = activity.start_scan(False)
+        activity.finish_scan(previous, {"alerts_considered": 3, "findings": []})
+        self.assertEqual(status()["status"], "Investigating")
+        activity.finish_scan(current)
+        self.assertEqual(status()["last_success_at"], good["last_success_at"])
+        self.assertEqual(status()["status"], "Scan failed")
+        activity.start_scan(False)
+        with db.connect() as conn:
+            conn.execute("UPDATE monitor_status SET started_at = now() - interval '10 minutes'")
+        self.assertEqual(status()["status"], "No recent signal")
+
+    def test_saved_investigation_is_scoped_versioned_and_verifies_only_fresh_resolution(self):
+        first = triage_api.triage("dev")["findings"][0]
+        second = run_triage("dev", trigger="on_demand", target=self.alert)["findings"][0]
+        url = f"/api/investigations/{first['run_id']}"
+        self.assertEqual(self.client.get(url + "?env=prod").status_code, 404)
+        run = self.client.get(url + "?env=dev").json()
+        self.assertEqual(run["status"], "Recommendation ready")
+        self.assertEqual([v["run_id"] for v in run["versions"]], [second["run_id"], first["run_id"]])
+        subjects = [e["snapshot"] for e in run["evidence"] if e["role"] == "subject"]
+        self.assertEqual({r["source_id"] for r in subjects}, set(first["alert_ids"]))
+        self.assertEqual(self.client.get("/api/activity").json()["runs"][0]["run_id"], second["run_id"])
+
+        def resolve(frame):
+            frame.loc[frame.alert_id.isin(first["alert_ids"]), "status"] = "resolved"
+
+        self.modify("alerts.csv", resolve)
+        changed = self.client.get(url).json()
+        self.assertEqual(changed["status"], "Review required")
+        self.assertTrue(all(e["snapshot"]["status"] == "firing" for e in changed["evidence"] if e["role"] == "subject"))
+        (self.directory / "as_of.txt").write_text("2026-12-15 23:30:00")
+        ingest.import_sample()
+        self.assertEqual(self.client.get(url).json()["status"], "Verified")
+
+    def test_focus_on_a_saved_run_outside_ranked_findings(self):
+        alert = history.list_records(source_id="ALR-842411")[0]
+        finding = run_triage("dev", trigger="on_demand", target=alert["record_id"])["findings"][0]
+        payload = dict(message="Explain triage and next steps for ALR-842411 on aks-dev01",
+                       env="dev", cluster_id="aks-dev01", focus_id="ALR-842411", focus_run_id=finding["run_id"])
+        result = self.client.post("/api/assistant", json=payload).json()
+        self.assertEqual(result["sources"][0]["run_id"], finding["run_id"])
+        payload["focus_run_id"] = 999999
+        self.assertIn("does not match", self.client.post("/api/assistant", json=payload).json()["answer"])
+
+    def test_cited_guidance_uses_selected_run_until_fresh_triage_is_requested(self):
+        rag.index(keywords_only=True)
+        triage_api.triage("dev")
+        saved = run_triage("dev", trigger="on_demand", target=self.alert)["findings"][0]
+        payload = dict(message="Why is ImagePullBackOff happening for ALR-364742 on aks-dev01?",
+                       env="dev", cluster_id="aks-dev01", focus_id="ALR-364742", focus_run_id=saved["run_id"])
+
+        def source():
+            result = self.client.post("/api/assistant", json=payload).json()
+            return next(s for s in result["sources"] if s["kind"] == "triage")
+
+        self.assertEqual(source()["run_id"], saved["run_id"])
+        payload["message"] = "How can we resolve this?"
+        recovery = self.client.post("/api/assistant", json=payload).json()
+        self.assertEqual(recovery["report"]["kind"], "recovery")
+        # Recovery may cite only runbooks. Inspect the evidence actually selected.
+        runs = [r["run_id"] for r in recovery["trace"]["records"] if r["kind"] == "triage"]
+        self.assertEqual(runs, [saved["run_id"]])
+        payload["message"] = "Run fresh triage for ALR-364742"
+        new = source()
+        self.assertTrue(new["triggered_now"])
+        self.assertGreater(new["run_id"], saved["run_id"])
+
+    def test_knowledge_only_reports_matching_reviewed_index_entries(self):
+        rag.index(keywords_only=True)
+        library = self.client.get("/api/knowledge").json()
+        self.assertTrue(library["passages"])
+        self.assertTrue(all(p["indexed"] and not p["embedded"] for p in library["passages"]))
+        with db.connect() as conn:
+            conn.execute("UPDATE knowledge_chunks SET component = 'obsolete'")
+        self.assertFalse(any(p["indexed"] for p in self.client.get("/api/knowledge").json()["passages"]))

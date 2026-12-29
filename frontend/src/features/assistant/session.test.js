@@ -89,3 +89,46 @@ test('empty and duplicate pending messages are ignored; disposal prevents update
   await pending
   assert.equal(states.length, count)
 })
+
+test('resuming a pinned chat cancels an older request and sends only ten plain messages', async () => {
+  const { session, calls, reply } = harness()
+  const pending = session.send('Previous thread')
+  const context = { id: 'ALR-1', runId: 99 }
+  const messages = Array.from({ length: 14 }, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user', content: String(i), trace: { private: 'session' },
+  }))
+  session.resume({ id: 'stored', env: 'dev', cluster_id: 'aks-dev01', context, messages })
+  calls[0].resolve(reply())
+  await pending
+  assert.equal(calls[0].signal.aborted, true)
+  const next = session.send('What caused it?')
+  assert.equal(calls[1].payload.focus_id, context.id)
+  assert.equal(calls[1].payload.focus_run_id, 99)
+  assert.equal(calls[1].payload.history.length, 10)
+  assert.deepEqual(calls[1].payload.history[0], { role: 'user', content: '4' })
+  calls[1].resolve(reply({ env: 'dev', cluster_id: 'aks-dev01' }))
+  await next
+  assert.equal(session.state.context, context)
+  session.reset('all')
+  assert.equal(session.state.context, null)
+})
+
+test('browser history keeps reports and citations without saving traces or provider fields', async () => {
+  const { recentChats } = await import('./history.js')
+  const messages = Array.from({ length: 44 }, (_, i) => ({
+    role: 'assistant', content: String(i), report: { kind: 'history' }, sources: [{ id: 'ALR-1' }],
+    env: 'dev', cluster_id: 'aks-dev01', model: 'sensitive', retrieval: 'bm25',
+    trace: { records: ['sensitive'] }, provider: 'sensitive',
+  }))
+  let chats = []
+  for (let i = 0; i < 30; i++) chats = recentChats(chats, { id: String(i), env: 'all', messages })
+  assert.equal(chats.length, 25)
+  assert.equal(chats[0].messages.length, 40)
+  assert.equal(chats[0].messages[0].content, '4')
+  assert.equal(chats[0].messages[0].sources[0].id, 'ALR-1')
+  assert.equal(chats[0].messages[0].report.kind, 'history')
+  assert.equal(chats[0].messages[0].env, 'dev')
+  assert.equal(chats[0].messages[0].cluster_id, 'aks-dev01')
+  assert.ok(chats[0].messages[0].numbered && chats[0].messages[0].hasSummary)
+  assert.doesNotMatch(JSON.stringify(chats), /sensitive|trace|provider/)
+})

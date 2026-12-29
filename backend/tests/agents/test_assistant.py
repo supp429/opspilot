@@ -204,3 +204,19 @@ class OverviewAssistantTests(SampleDataTest):
             result = self.ask("Health", cluster_id="ocp-prod01")
         self.assertEqual(result["engine"], "claude")
         self.assertEqual(len(result["sources"]), 1)
+
+    def test_pinned_record_follows_scope_but_explicit_questions_win(self):
+        focus = {"cluster_id": "aks-dev01", "env": "dev", "focus_id": "INC0041169"}
+        answer = self.ask("What is its status?", **focus)
+        self.assertEqual([r["incident_number"] for r in answer["report"]["rows"]], ["INC0041169"])
+        self.assertEqual(self.ask("Show all alerts", **focus)["report"]["kind"], "alert")
+        self.assertIn("no longer", self.ask("What is its status?", **{**focus, "focus_id": "INC0041188"})["answer"])
+        self.assertIn("scoped", self.ask("What is happening in prod?", **focus)["answer"])
+
+    def test_browse_reviewed_files_without_a_database(self):
+        library = self.client.get("/api/knowledge").json()
+        self.assertEqual(library["storage"], "csv")
+        self.assertEqual({p["kind"] for p in library["passages"]}, {"runbook", "case"})
+        self.assertFalse(any(p["indexed"] for p in library["passages"]))
+        self.assertEqual(self.client.get("/api/activity").json()["runs"], [])
+        self.assertEqual(self.client.get("/api/investigations/1").status_code, 404)

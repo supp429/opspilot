@@ -16,6 +16,8 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     env: Environment = "prod"
     cluster_id: str | None = Field(default=None, max_length=64)
+    focus_id: str | None = Field(default=None, max_length=80)
+    focus_run_id: int | None = Field(default=None, gt=0)
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=10)
 

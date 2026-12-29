@@ -1,12 +1,21 @@
 // Keep cancelled requests from adding replies to a different conversation or scope.
-export function createAssistantSession(api, publish, initialEnv = 'prod') {
-  let state = { env: initialEnv, cluster_id: null, messages: [], loading: false, error: null }
+export function createAssistantSession(api, publish, initialEnv = 'prod', remember = () => {}) {
+  const blank = (env, cluster_id, context) => ({
+    id: crypto.randomUUID(), env, cluster_id, context, messages: [], loading: false, error: null,
+  })
+  let state = blank(initialEnv, null, null)
   let controller = null
   const update = (patch) => { state = { ...state, ...patch }; publish(state) }
   const cancel = () => { controller?.abort(); controller = null }
-  const reset = (env, cluster_id = null) => {
+  const reset = (env, cluster_id = null, context = null) => {
     cancel()
-    update({ env, cluster_id, messages: [], loading: false, error: null })
+    update(blank(env, cluster_id, context))
+  }
+  const resume = chat => {
+    if (chat.id === state.id) return
+    cancel()
+    update({ id: chat.id, env: chat.env, cluster_id: chat.cluster_id, context: chat.context,
+      messages: chat.messages, loading: false, error: null })
   }
   const send = async (text) => {
     const message = text.trim()
@@ -14,13 +23,23 @@ export function createAssistantSession(api, publish, initialEnv = 'prod') {
     const previous = state.messages
     const request = { env: state.env, cluster_id: state.cluster_id, message,
       history: previous.slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })) }
+    if (state.context?.id) request.focus_id = state.context.id
+    if (state.context?.runId) request.focus_run_id = state.context.runId
     const active = new AbortController()
     controller = active
     update({ messages: [...previous, { role: 'user', content: message }], loading: true, error: null })
     try {
       const result = await api.askAssistant(request, active.signal)
       if (controller !== active) return
-      update({ env: result.env, cluster_id: result.cluster_id, messages: [...state.messages, { role: 'assistant', content: result.answer, ...result }], loading: false })
+      const named = message.match(/\b(?:ALR-\d+|INC\d+|CHG\d+|CVE-\d{4}-\d+)\b/i)
+      const changed = named && named[0].toUpperCase() !== state.context?.id
+      const fresh = result.sources?.find(s => s.kind === 'triage' && s.triggered_now)
+      let context = result.cluster_id === state.cluster_id && !changed ? state.context : null
+      if (fresh && context) context = { ...context, runId: fresh.run_id }
+      update({ env: result.env, cluster_id: result.cluster_id,
+        context,
+        messages: [...state.messages, { role: 'assistant', content: result.answer, ...result }], loading: false })
+      remember(state)
     } catch (error) {
       if (controller !== active) return
       update({ loading: false, error: error.message || 'Could not get a response.' })
@@ -35,5 +54,5 @@ export function createAssistantSession(api, publish, initialEnv = 'prod') {
     update({ messages: state.messages.slice(0, -1), error: null })
     return send(last.content)
   }
-  return { reset, send, retry, cancel, get state() { return state } }
+  return { reset, resume, send, retry, cancel, get state() { return state } }
 }

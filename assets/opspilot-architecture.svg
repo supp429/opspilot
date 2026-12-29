@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="858" viewBox="0 0 1200 858" role="img" aria-labelledby="title description">
+  <title id="title">OpsPilot architecture for Kubernetes and OpenShift</title>
+  <desc id="description">The React dashboard and chat use FastAPI to reach two LangGraph agents. The assistant can request on-demand triage. A background monitor calls the same triage agent every minute. The agents use PostgreSQL for operational records, investigation history and retrieval of reviewed knowledge. Hosted GPT is optional. Live MCP integrations and human-approved remediation are planned.</desc>
+  <defs>
+    <linearGradient id="canvas" x2="0.8" y2="1">
+      <stop stop-color="#0f1b31"/>
+      <stop offset=".65" stop-color="#0a1221"/>
+      <stop offset="1" stop-color="#0c1425"/>
+    </linearGradient>
+    <linearGradient id="agents">
+      <stop stop-color="#10223d"/>
+      <stop offset=".5" stop-color="#111f35"/>
+      <stop offset="1" stop-color="#10282f"/>
+    </linearGradient>
+    <linearGradient id="frame">
+      <stop stop-color="#3974b8"/>
+      <stop offset=".5" stop-color="#3c6189"/>
+      <stop offset="1" stop-color="#267c79"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#7290b8" opacity=".15"/>
+    </pattern>
+    <style>
+      text { font-family: Arial, "Liberation Sans", sans-serif; fill: #f1f6ff }
+      .title { font-size: 31px; font-weight: 700; letter-spacing: -.9px }
+      .heading { font-size: 26px; font-weight: 700; letter-spacing: -.5px }
+      .body { font-size: 20px; fill: #c2d0e4 }
+      .small { font-size: 18px; fill: #b3c4dc }
+      .label { font-size: 16px; font-weight: 700; letter-spacing: 1.9px }
+      .blue { fill: #78bcff }
+      .teal { fill: #57e1c4 }
+      .violet { fill: #beafff }
+      .gold { fill: #ffce80 }
+      .surface { fill: #151f33; stroke: #34465f; stroke-width: 1.6 }
+      .icon { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+      .wire { stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; fill: none }
+    </style>
+  </defs>
+
+  <rect width="1200" height="858" rx="24" fill="url(#canvas)"/>
+  <rect width="1200" height="858" rx="24" fill="url(#dots)"/>
+
+  <!-- OpsPilot compass and product scope -->
+  <g transform="translate(40 25) scale(1.5)">
+    <circle cx="16" cy="16" r="12" fill="#142b4a" stroke="#65b3ff" stroke-width="2"/>
+    <path d="M16 7 22 24 16 20 10 24Z" fill="#65b3ff" stroke="#65b3ff" stroke-width="1" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="60" class="title">Ops<tspan fill="#65b3ff">Pilot</tspan></text>
+  <path d="M247 33v32" stroke="#42536d" stroke-width="2"/>
+  <text x="270" y="59" font-size="28" font-weight="500">System architecture</text>
+  <text x="1156" y="56" class="body" text-anchor="end">Kubernetes &amp; OpenShift</text>
+
+  <!-- Interactive requests and independent monitoring -->
+  <rect class="surface" x="44" y="98" width="536" height="114" rx="16"/>
+  <g transform="translate(72 128)" class="icon" color="#78bcff">
+    <rect width="54" height="43" rx="6"/>
+    <path d="M0 12h54M10 23h11v10H10zM30 23h13M30 31h9M27 43v9M15 52h24"/>
+    <circle cx="8" cy="6" r="1" stroke-width="1.5"/><circle cx="14" cy="6" r="1" stroke-width="1.5"/>
+  </g>
+  <text x="150" y="147" class="heading">React dashboard &amp; chat</text>
+  <text x="150" y="180" class="body">FastAPI routes requests to the agents.</text>
+
+  <rect class="surface" x="620" y="98" width="536" height="114" rx="16"/>
+  <g transform="translate(650 128)" class="icon" color="#57e1c4">
+    <path d="M4 19a23 23 0 0 1 42-5M46 3v12H34M48 35A23 23 0 0 1 6 40M6 51V39h12"/>
+    <path d="M2 27h15l5-11 8 22 5-11h16"/>
+  </g>
+  <text x="726" y="147" class="heading">Background monitor</text>
+  <text x="726" y="180" class="body">Checks active alerts every minute.</text>
+
+  <g class="wire" stroke="#78bcff">
+    <path d="M312 219v55m-7-48 7-7 7 7m-14 41 7 7 7-7"/>
+  </g>
+  <path class="wire" stroke="#57e1c4" d="M888 213v61m-7-7 7 7 7-7"/>
+
+  <!-- Both agent workflows share the services below. -->
+  <rect x="44" y="281" width="1112" height="181" rx="18" fill="url(#agents)" stroke="url(#frame)" stroke-width="2"/>
+  <g transform="translate(522 230)" class="icon" color="#adc3e1">
+    <circle cx="4" cy="16" r="3.6"/><circle cx="25" cy="5" r="3.6"/><circle cx="25" cy="27" r="3.6"/>
+    <path d="M8 15c8 0 5-10 13-10M8 17c8 0 5 10 13 10"/>
+  </g>
+  <text x="562" y="253" class="label" fill="#cbddfa">LANGGRAPH</text>
+
+  <g transform="translate(75 315)" class="icon" color="#78bcff">
+    <path d="M40 19v8a5 5 0 0 1-5 5H17L6 40v-9a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5h15"/>
+    <path d="m32-1 2.7 8.3L43 10l-8.3 2.7L32 21l-2.7-8.3L21 10l8.3-2.7Z"/>
+    <path d="M10 21h11"/>
+  </g>
+  <text x="137" y="345" class="heading blue">Assistant agent</text>
+  <text class="body" x="76" y="391">Answers questions using current</text>
+  <text class="body" x="76" y="419">records and cited guidance.</text>
+
+  <text x="600" y="357" text-anchor="middle" font-size="19" font-weight="600" fill="#d3e2f6">On demand</text>
+  <path d="M492 375h216m-10-9 10 9-10 9" class="wire" stroke="#8bb9ef"/>
+  <circle cx="492" cy="375" r="4" fill="#8bb9ef"/>
+
+  <g transform="translate(764 315)" class="icon" color="#57e1c4">
+    <circle cx="17" cy="17" r="16"/>
+    <path d="m29 29 12 12M6 18h6l4-9 5 16 3-7h5"/>
+  </g>
+  <text x="822" y="345" class="heading teal">Triage agent</text>
+  <text x="764" y="391" class="body">Links alerts to incidents and changes,</text>
+  <text x="764" y="419" class="body">then ranks findings by urgency.</text>
+
+  <g class="wire" stroke="#97adc8">
+    <path d="M409 470v48m-7-41 7-7 7 7m-14 34 7 7 7-7"/>
+    <path d="M980 470v48m-7-41 7-7 7 7m-14 34 7 7 7-7"/>
+  </g>
+  <text x="600" y="500" class="label" text-anchor="middle" style="fill:#adbed6">SHARED SERVICES</text>
+
+  <!-- Operational history and approved knowledge use one PostgreSQL database. -->
+  <rect class="surface" x="44" y="526" width="730" height="196" rx="16"/>
+  <g class="icon" color="#beafff" transform="translate(72 548)" stroke-width="2">
+    <ellipse cx="16" cy="6" rx="15" ry="5.5"/>
+    <path d="M1 6v21c0 7.5 30 7.5 30 0V6M1 16.5c0 7.5 30 7.5 30 0"/>
+  </g>
+  <text x="120" y="574" class="heading">PostgreSQL</text>
+  <path d="M409 599v97" stroke="#364962" stroke-width="1.5"/>
+  <text x="72" y="620" font-size="21" font-weight="700" class="violet">Operational records</text>
+  <text x="72" y="654" class="small">Alerts, incidents, changes, CVEs</text>
+  <text x="72" y="681" class="small">Investigation history and evidence</text>
+  <text x="435" y="620" font-size="21" font-weight="700" class="violet">Knowledge base</text>
+  <text x="435" y="654" class="small">Runbooks and resolved incidents</text>
+  <text x="435" y="681" class="small">LangChain RAG · BM25 + pgvector</text>
+
+  <rect class="surface" x="804" y="526" width="352" height="196" rx="16"/>
+  <g transform="translate(831 548)" class="icon" color="#beafff">
+    <rect x="4" y="4" width="26" height="26" rx="5"/>
+    <rect x="12" y="12" width="10" height="10" rx="1.5"/>
+    <path d="M11 0v4M17 0v4M23 0v4M11 30v4M17 30v4M23 30v4M0 11h4M0 17h4M0 23h4M30 11h4M30 17h4M30 23h4"/>
+  </g>
+  <text x="880" y="574" class="heading">Analysis</text>
+  <text x="832" y="620" font-size="21" font-weight="700" class="violet">Optional hosted GPT</text>
+  <text x="832" y="654" class="small">OpenRouter or OpenAI</text>
+  <text x="832" y="681" class="small">Local rules as a fallback</text>
+
+  <!-- Future capabilities are separate from the implemented architecture. -->
+  <rect x="44" y="754" width="1112" height="72" rx="14" stroke="#907449" stroke-width="1.6" stroke-dasharray="7 6" fill="#1c2029"/>
+  <text x="72" y="796" class="label gold">PLANNED</text>
+  <path d="M192 773v34" stroke="#695941" stroke-width="1.5"/>
+  <text x="220" y="797" font-size="20">Live integrations via MCP</text>
+  <path d="M490 773v34" stroke="#695941" stroke-width="1.5"/>
+  <text x="524" y="797" font-size="20">Human approval</text>
+  <path d="M697 790h29m-7-7 7 7-7 7" class="wire" stroke="#edbb71"/>
+  <text x="750" y="797" font-size="20">Apply change</text>
+  <path d="M901 790h29m-7-7 7 7-7 7" class="wire" stroke="#edbb71"/>
+  <text x="954" y="797" font-size="20">Verify recovery</text>
+</svg>

@@ -185,7 +185,7 @@ execution. OpsPilot can persist its own records and investigation history.
     data/                           sample CSVs and generate_sample_data.py
     knowledge/                      runbooks and resolved incidents
     frontend/src/App.jsx            navigation, dashboard and chat session
-    frontend/src/features/          overview, assistant, triage, alerts and incidents
+    frontend/src/features/          overview, assistant, triage, records, alerts, activity and knowledge
     frontend/src/components/        shared UI and formatting
     frontend/src/services/          API client and dashboard loading
 
@@ -230,19 +230,34 @@ Run `uv run python -m app.monitor` separately from `backend/` for background tri
 - Overview is fleet-wide. Keep a cluster health total with healthy/unhealthy graphic, an incident
   card listing incidents by priority, and one immediate-attention card with manual previous/next arrows.
   Unhealthy means critical or degraded. No separate firing-alert or not-ready-node KPI cards.
-- Show a cluster table with firing alerts, not-ready nodes and degraded operators. Its Prod/Test/Dev
-  selector defaults to Prod and filters only its rows. The immediate-attention card has an independent
-  All/Prod/Test/Dev selector defaulting to All. There is no topbar environment selector.
-- Both card filters use already loaded data without API calls, page loading states or scroll resets.
-  Cluster totals, incidents (P1/P2/P3 order) and CVEs always cover all environments. Show real CVEs
-  with clearly simulated applicability and triage states, plus links to the official advisories.
+- Keep the compact assistant launcher above fleet health and the leading finding. On phones show the
+  finding first. Investigate opens that exact finding. Ask OpsPilot includes its alert and cluster.
+  Keep the engine and sources inside the investigation. Distinguish agent rank from incident priority.
+- Show Production, Test and Development separately in fleet health and the Clusters card. Open all
+  three groups by default, ordered by health within each group. Keep firing alerts, not-ready nodes,
+  degraded operators and Ask visible on mobile. Only the immediate-attention card has an environment
+  selector (All/Prod/Test/Dev, default All). Use loaded data without API calls or scroll resets.
+- Cluster totals, incidents (P1/P2/P3 order with ownership) and CVEs always cover all environments.
+  Group CVEs by advisory with links to the official sources. Keep simulated matches, triage status,
+  next steps and history separate for each cluster.
 - Keep the Assistant page focused on chat. Omit the dashboard heading, reload controls, storage labels
   and scope dropdowns. Keep the composer visible while replies scroll. Put source links, model details
   and data timestamps under **View reasoning and sources**.
 - General chat starts across all environments. Use the Overview launcher, contextual Ask actions or a
   question naming a cluster or environment to narrow scope. Display active scope as text. **New chat**
-  clears the conversation and cancels pending requests. Overview filters are independent of chat.
+  clears the active conversation and cancels pending requests. Overview filters are independent of chat.
   Chat stays read-only. Claude is optional and offline replies use data lookup.
+- Keep the 25 most recent conversations on the current browser, up to 40 messages each.
+  Keep reports and citations, omit traces, and send only the last ten messages as plain text
+  with the active scope and optional record and run IDs. Recheck context against current evidence.
+  Keep chat history separate from PostgreSQL investigations and the reviewed knowledge index.
+- Alert and incident queues use local search, filters, sorting and pagination. Preserve filters
+  when returning from record details, contextual chat and investigations. Link saved findings
+  to their original record versions. A verified alert resolution needs newer evidence explicitly
+  resolving every subject alert. Service recovery needs separate confirmation.
+- Agent activity separates dashboard coverage, snapshot time and worker scans. Display the last
+  successful scan even if no findings changed. Knowledge Base lists only reviewed passages and
+  shows their applicable scope and indexing status. Keep drafts out of search and browsing.
 - For follow-ups asking whether an issue is happening on other clusters, compare firing and
   acknowledged alerts by alert name within the allowed environment. Keep the original cluster in
   focus, give a short snapshot-based answer and show coverage in the trace. Skip triage and RAG.
@@ -258,7 +273,7 @@ Run `uv run python -m app.monitor` separately from `backend/` for background tri
 
 - Triage caches results per environment for up to 60 seconds. Database imports invalidate
   the cache when the snapshot changes. CSV mode tracks file changes directly. The dashboard
-  can reuse saved findings for unchanged evidence. Run triage forces fresh analysis and
+  can reuse saved findings for unchanged evidence. Run fleet investigation forces fresh analysis and
   refreshes the dashboard. Reject results if inputs change during analysis.
 - Backend regression checks: `cd backend && uv run python -m unittest discover -s tests -v`.
   Tests use temporary sample data and mock provider calls. Set `OPSPILOT_TEST_POSTGRES=1`

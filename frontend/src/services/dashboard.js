@@ -20,7 +20,7 @@ export function createDashboardLoader(api, onState) {
         runTriage ? api.runTriage(env, signal) : api.triage(env, signal),
       ])
       if (active === request) {
-        onState({ ...state, loading: false, runningTriage: false, data: { overview, alerts, incidents, triage } })
+        onState({ ...state, loading: false, runningTriage: false, refreshed: Date.now(), data: { overview, alerts, incidents, triage } })
       }
     } catch (error) {
       if (active === request) {

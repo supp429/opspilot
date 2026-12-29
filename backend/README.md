@@ -19,7 +19,7 @@ Keep the original password for that volume. To use another PostgreSQL 18 databas
 export `OPSPILOT_DATABASE_URL` for both the import and backend processes.
 
 For a temporary CSV-only demo, set `OPSPILOT_STORAGE=csv` when launching Uvicorn.
-This mode has no persistent history or worker. Database errors never switch modes automatically.
+This mode has no persistent investigation history or worker. Database errors never switch modes automatically.
 
 The database image builds [pgvector](https://github.com/pgvector/pgvector) and
 [pg_textsearch](https://github.com/timescale/pg_textsearch) for PostgreSQL 18.
@@ -33,7 +33,20 @@ Use `uv add <name>` to add a Python dependency. Commit both `pyproject.toml` and
 Start a conversation from **Ask OpsPilot** on Overview or choose **Ask** beside a cluster.
 The scope below the message box carries over to follow-ups. Dashboard filters operate
 independently. **New chat** cancels pending requests and returns to the full fleet.
-The conversation survives navigation between views and resets on browser refresh.
+Open **History** in Assistant to resume or delete a conversation after a refresh.
+The browser keeps up to 25 recent conversations with 40 messages each, including
+structured reports and citations. Anyone with the same browser profile can read them.
+If local storage is unavailable, history lasts only until the page reloads.
+
+Use **Ask OpsPilot** in Alerts, Incidents or Investigations for a side panel.
+Expand it to continue in the full Assistant and use **Back** to return to the queue.
+Saved investigations link to related chats on the same browser. Short follow-ups can
+refer to the selected record. OpsPilot checks the record against the current scope.
+
+Open **Knowledge Base** to search reviewed runbooks and resolved incidents by
+keyword, document type, platform or environment. Scope filters include global passages.
+Citations open the matching section. The original excerpt stays with the answer
+even when the reviewed document changes.
 
 Open **Assistant** and try these questions in order.
 
@@ -232,7 +245,7 @@ The public feed timestamp is independent of the operational sample clock.
 
 The importer reads the sample CSVs, saved CVE feed and `as_of.txt` as one complete snapshot. Run
 `uv run python -m app.ingest` from `backend/` after editing or regenerating the files.
-Then choose **Reload data** in the dashboard. Remove the sample clock before import
+Then choose **Refresh** in the dashboard. Remove the sample clock before import
 to use the system clock. Dashboard reloads read PostgreSQL directly.
 
 Each record retains its source, type, source ID and cluster scope. Common fields
@@ -244,9 +257,11 @@ absent remain available through history. An absent row does not prove resolution
 
 ## Triage history
 
-Open **Alerts**, find **ImagePullBackOff** on `aks-dev01` and choose **History**.
-Expand a run to see the finding and the evidence versions. **Run fresh triage in
-Assistant** investigates the selected alert and its group. Try asking
+In **Alerts**, filter to Dev and search for **ImagePullBackOff** on `aks-dev01`.
+Select the alert name, then **History**. Expand a run to see the finding and the
+evidence versions. **Open saved run** opens that investigation. Use the run selector
+to compare previous findings. **Run investigation** in alert details requests fresh
+triage of the alert and its group. To do this in chat, try asking
 “Show triage history for ALR-364742” or “Run fresh triage for ALR-364742”.
 Incidents and CVE assessments also have a History view.
 
@@ -254,6 +269,8 @@ An investigation groups runs for the same set of alert records on one cluster.
 Each run links the subjects and supporting context to immutable record versions.
 Verify any links to incidents or changes before attributing a cause. Unreviewed findings
 stay in operational history, separate from the reviewed RAG corpus.
+**Review required** means the recorded evidence has changed. **Verified** means a
+later snapshot explicitly resolved every subject alert. Check service health separately.
 
 Run the independent monitor in a second terminal from `backend/`.
 
@@ -267,9 +284,16 @@ changes to relevant evidence trigger analysis. Explicit runs bypass reuse.
 Dashboard alert counts, cluster status and automatic dashboard findings use
 firing alerts. Acknowledged alerts remain in the **Active alerts** view.
 
+**Agent activity** polls every 15 seconds. It shows the latest scan attempt, last
+success, number of active alerts checked, new findings and the 20 most recent
+saved runs. Zero new findings can mean the evidence is unchanged. A repeating
+worker with no update for over 150 seconds shows **No recent signal**. Dashboard
+coverage counts only firing alerts. Select the count outside findings to inspect them.
+
 Dashboard responses are cached for up to 60 seconds per environment. A changed
 import invalidates the cache. OpsPilot rejects findings when evidence changes
-while a run is in progress. **Run triage** refreshes the whole dashboard.
+while a run is in progress. **Investigate** opens the selected finding and its evidence.
+**Run fleet investigation** starts fresh analysis across all environments and refreshes the dashboard.
 
 ## Local API
 
@@ -277,7 +301,10 @@ while a run is in progress. **Run triage** refreshes the whole dashboard.
 | --- | --- |
 | `GET /api/overview?env=all` | Read the dashboard snapshot, including CVE assessments. |
 | `GET /api/vulnerabilities?env=dev` | Review CVE samples for the selected environment. |
-| `POST /api/assistant` | Send `message`, `env`, an optional `cluster_id` and up to 10 messages in `history`. |
+| `POST /api/assistant` | Send `message`, `env`, optional `cluster_id`, `focus_id` and `focus_run_id`, and up to 10 messages in `history`. |
+| `GET /api/activity` | Last monitor observations and recent saved runs. |
+| `GET /api/investigations/{run_id}?env=dev` | Saved finding, versioned evidence, status and sibling runs. |
+| `GET /api/knowledge` | Reviewed passages, applicability and index coverage. |
 | `GET /api/records?env=dev&kind=alert&source_id=ALR-364742` | Find the internal record ID. Optional filters include `cluster` and `include_removed`. |
 | `GET /api/records/{record_id}/history?env=dev` | Record versions and linked runs, newest first. |
 | `POST /api/records/{record_id}/triage?env=dev` | Fresh triage for an active alert and its group. |

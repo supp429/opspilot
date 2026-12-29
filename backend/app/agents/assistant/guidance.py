@@ -75,7 +75,7 @@ def select(request, snapshot, env, cluster, ids):
     finding = None
     if target:
         triage = (run_triage(target["environment"], trigger="assistant", target=target["record_id"])
-                  if fresh else snapshot["get_triage"]())
+                  if fresh else snapshot.get("triage") or snapshot["get_triage"]())
         finding = next((f for f in triage["findings"] if target["alert_id"] in f["alert_ids"]), None)
         if finding:
             candidates = [a for a in candidates if a["alert_id"] in finding["alert_ids"]]
@@ -109,7 +109,7 @@ def _operational(state):
             details = {k: row[k] for k in ("change_id", "short_description", "planned_start", "planned_end", "state")} if row else change
             evidence.append({"kind": "change", "label": change["change_id"], "change": details})
         if finding.get("run_id"):
-            evidence.append({"kind": "triage", "label": f"Run {finding['run_id']}",
+            evidence.append({"kind": "triage", "label": f"Run {finding['run_id']}", "run_id": finding["run_id"],
                              "triggered_now": state["fresh"], "confidence": finding["confidence"],
                              "finding": {k: finding[k] for k in ("likely_cause", "impact", "steps")}})
     return [dict(e, cluster_id=cluster, id=f"{e['kind']}:{e['label']}:{cluster}") for e in evidence]

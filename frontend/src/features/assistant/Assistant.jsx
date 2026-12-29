@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnswerTrace } from './AnswerTrace.jsx'
 import { Investigation } from './Investigation.jsx'
 import { RecordAnswer } from './RecordAnswer.jsx'
+import { findingQuestion } from '../triage/question.js'
 
 const prompts = [
   [Box, 'Why is ImagePullBackOff happening on aks-dev01?'],
@@ -19,7 +20,7 @@ function AnswerSources({ message, onSource }) {
     <div className="chat-sources" aria-label="Answer sources">
       <span>Sources</span>
       {sources.map((source, index) => {
-        const number = message.retrieval ? `[${index + 1}] ` : ''
+        const number = message.retrieval || message.numbered ? `[${index + 1}] ` : ''
         if (source.url) return <a key={source.id} href={source.url} target="_blank" rel="noopener noreferrer">{source.label} · {source.cluster_id}</a>
         if (source.kind === 'knowledge') return (
           <button key={source.id} aria-expanded={selected === source}
@@ -33,6 +34,7 @@ function AnswerSources({ message, onSource }) {
     {selected && <section className="knowledge-excerpt" aria-label="Source passage">
       <strong>{selected.document} · {selected.section}</strong>
       <p>{selected.excerpt}</p>
+      {onSource && <button className="text-action" onClick={() => onSource(selected)}>Open in Knowledge Base</button>}
     </section>}
   </>
 }
@@ -44,13 +46,14 @@ function Message({ message, onSource }) {
   return <article className={`chat-message ${message.role}`}>
     {bot ? <div className="chat-message-label"><span className="brand-mark" aria-hidden />OpsPilot</div>
       : <span className="sr-only">You</span>}
-    {bot && message.report ? <Report message={message} /> :
+    {bot && message.report ? <Report message={message} onSource={onSource} /> :
       <div className="chat-message-content">{message.content}</div>}
     {bot && (message.trace ? <AnswerTrace message={message}>{sources}</AnswerTrace> : sources)}
+    {bot && !message.trace && message.as_of && <p className="cell-sub">Saved answer · Data as of {message.as_of.replace('T', ' ')}</p>}
   </article>
 }
 
-export function Assistant({ chat, session, onSource }) {
+export function Assistant({ chat, session, onSource, leading, onContext }) {
   const [draft, setDraft] = useState('')
   const transcript = useRef(null)
   const lastMessage = useRef(null)
@@ -58,6 +61,7 @@ export function Assistant({ chat, session, onSource }) {
   const empty = !chat.messages.length
   const latest = chat.messages.at(-1)
   const scope = chat.cluster_id || (chat.env !== 'all' && chat.env.toUpperCase())
+  const choices = leading ? [[Box, findingQuestion(leading)], ...prompts.slice(1)] : prompts
 
   useEffect(() => {
     if (empty) {
@@ -78,6 +82,10 @@ export function Assistant({ chat, session, onSource }) {
   }
 
   return <section className={`assistant-chat${empty ? ' is-empty' : ''}`} aria-label="OpsPilot assistant">
+    {chat.context && <div className="chat-context">
+      <Crosshair size={15}/><strong>{chat.context.id}</strong><span>{chat.context.title}</span>
+      {onContext && <button className="text-action" onClick={() => onContext(chat.context)}>Open</button>}
+    </div>}
     {empty ? <div className="chat-welcome">
       <span className="brand-mark" aria-hidden />
       <h1>What would you like to investigate?</h1>
@@ -88,14 +96,14 @@ export function Assistant({ chat, session, onSource }) {
           <Message message={message} onSource={onSource} />
         </div>)}
         {chat.loading && <div className="chat-pending" role="status"><Sparkles size={16} /> Checking the evidence…</div>}
-        {!chat.loading && latest.role === 'assistant' && latest.suggestions?.length > 0 && (
-          <div className="chat-followups" role="group" aria-label="Follow-up questions">
-            {latest.suggestions.map(p => <button key={p} title={p} onClick={() => send(p)}>
-              {actionLabel(p)}
-            </button>)}
-          </div>
-        )}
       </div>
+      {!chat.loading && latest.role === 'assistant' && latest.suggestions?.length > 0 && (
+        <div className="chat-followups" role="group" aria-label="Follow-up questions">
+          {latest.suggestions.map(p => <button key={p} title={p} onClick={() => send(p)}>
+            {actionLabel(p)}
+          </button>)}
+        </div>
+      )}
     </>}
     {chat.error && <div className="error-note" role="alert">{chat.error} <button className="text-action" onClick={session.retry}>Try again</button></div>}
     <form className="chat-composer" onSubmit={e => { e.preventDefault(); send(draft) }}>
@@ -114,7 +122,7 @@ export function Assistant({ chat, session, onSource }) {
       </button>
     </form>
     {empty && <div className="chat-prompts" role="group" aria-label="Suggested questions">
-      {prompts.map(([Icon, text]) => <button key={text} onClick={() => send(text)}>
+      {choices.map(([Icon, text]) => <button key={text} onClick={() => send(text)}>
         <Icon size={18} aria-hidden />{text}
       </button>)}
     </div>}

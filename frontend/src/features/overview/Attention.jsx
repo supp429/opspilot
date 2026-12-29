@@ -1,28 +1,48 @@
-import { ArrowLeft, ArrowRight, MessageSquare } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronLeft, ChevronRight, MessageSquare, ScanSearch, TriangleAlert } from 'lucide-react'
 import { Badge } from '../../components/Badge.jsx'
 import { Card } from '../../components/Card.jsx'
-import { engineLabel } from '../../components/format.js'
 import { SEV } from '../../components/Status.jsx'
-import { EnvironmentSwitch } from './EnvironmentSwitch.jsx'
+import { findingQuestion } from '../triage/question.js'
+import { environments, EnvironmentSwitch } from './EnvironmentSwitch.jsx'
 
-export function Attention({ triage, onAsk, onNav }) {
-  const [index, setIndex] = useState(0)
-  const [env, setEnv] = useState('all')
-  const findings = (triage?.findings ?? []).filter((f) => env === 'all' || f.environment === env)
-  const current = Math.min(index, Math.max(0, findings.length - 1))
+export function Attention({ triage, selection, onSelect, onAsk, onNav }) {
+  const { env, id } = selection
+  const findings = triage.findings.filter(f => env === 'all' || f.environment === env)
+  const current = Math.max(0, findings.findIndex(f => f.id === id))
   const f = findings[current]
-  const controls = <div className="attention-controls">
-    <button type="button" className="icon-btn" aria-label="Previous finding" disabled={findings.length < 2} onClick={() => setIndex((current - 1 + findings.length) % findings.length)}><ArrowLeft size={16} /></button>
-    <span>{findings.length ? current + 1 : 0} / {findings.length}</span>
-    <button type="button" className="icon-btn" aria-label="Next finding" disabled={findings.length < 2} onClick={() => setIndex((current + 1) % findings.length)}><ArrowRight size={16} /></button>
-  </div>
-  return <Card className="overview-attention" eyebrow="Triage agent" title="Needs immediate attention" action={controls}>
-    <div className="attention-scope"><EnvironmentSwitch env={env} onChange={(next) => { setEnv(next); setIndex(0) }} includeAll label="Attention environment" /></div>
+  const move = step => onSelect({ env, id: findings[(current + step + findings.length) % findings.length].id })
+
+  return <Card className="overview-attention" title={<><TriangleAlert />Needs immediate attention</>}
+    action={<EnvironmentSwitch env={env} onChange={env => onSelect({ env, id: null })} />}>
     <div className="attention-body" aria-live="polite" aria-atomic="true">
-      {f ? <><div className="attention-meta"><Badge kind={SEV[f.severity].badge}>{SEV[f.severity].label}</Badge><span className="cell-mono">{f.cluster_id}</span></div><h3>{f.title}</h3><p>{f.impact}</p><div className="card-footnote">{f.alert_ids.length} related alerts · {f.confidence} confidence</div></> : <p className="empty-note">No findings need attention.</p>}
+      {f ? <>
+        <div className="attention-meta">
+          <Badge kind={SEV[f.severity].badge}>{SEV[f.severity].label}</Badge>
+          <span className="cell-mono">{f.cluster_id}</span>
+          <span>{environments.find(item => item.id === f.environment)?.label}</span>
+          <span>{f.confidence} confidence</span>
+        </div>
+        <h3>{f.title}</h3>
+        <p>{f.impact}</p>
+      </> : <p className="empty-note">No findings need attention in this scope.</p>}
     </div>
-    <div className="attention-footer"><span className="cell-sub">{engineLabel(f?.engine ?? triage?.engine)}</span>{f && <button className="card-action" onClick={() => onAsk(f.alert_names.includes('ImagePullBackOff') ? `Why is ImagePullBackOff happening for ${f.alert_ids[0]} on ${f.cluster_id}?` : `Explain triage and next steps for ${f.cluster_id}`, f.cluster_id)}><MessageSquare size={15} /> Ask about this</button>}</div>
-    <button className="text-action" onClick={() => onNav('triage')}>View all triage findings <ArrowRight size={14} /></button>
+    <div className="attention-footer">
+      {f && <>
+        <button type="button" className="btn btn--primary" onClick={() => onNav('triage', f.cluster_id, f.id)}>
+          <ScanSearch />Investigate
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={() => onAsk(findingQuestion(f), f.cluster_id,
+          { id: f.alert_ids[0], title: f.title, cluster: f.cluster_id, env: f.environment, runId: f.run_id, findingId: f.id })}>
+          <MessageSquare />Ask OpsPilot
+        </button>
+      </>}
+      <div className="attention-controls">
+        <button type="button" className="icon-btn" aria-label="Previous finding" disabled={findings.length < 2} onClick={() => move(-1)}><ChevronLeft /></button>
+        <span title="Ranked by alert severity and count, related incident priority and environment">
+          <span className="rank-label">Agent rank </span>{f ? current + 1 : 0} of {findings.length}
+        </span>
+        <button type="button" className="icon-btn" aria-label="Next finding" disabled={findings.length < 2} onClick={() => move(1)}><ChevronRight /></button>
+      </div>
+    </div>
   </Card>
 }

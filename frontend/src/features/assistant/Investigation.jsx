@@ -30,7 +30,7 @@ export function Evidence({ source }) {
   </p>)
 }
 
-function SourcePreview({ source, number, close }) {
+function SourcePreview({ source, number, close, onSource }) {
   const dialog = useRef(null)
   useEffect(() => {
     dialog.current.showModal()
@@ -42,6 +42,8 @@ function SourcePreview({ source, number, close }) {
     </header>
     {source.cluster_id && source.kind !== 'knowledge' && <small>{source.cluster_id}</small>}
     <Evidence source={source} />
+    {onSource && source.kind === 'knowledge' && <button className="text-action" onClick={() => onSource(source)}>Open in Knowledge Base</button>}
+    {onSource && source.run_id && <button className="text-action" onClick={() => onSource(source)}>Open saved run</button>}
   </dialog>
 }
 
@@ -74,7 +76,7 @@ function Timeline({ events, cite }) {
   </section>
 }
 
-export function Investigation({ message }) {
+export function Investigation({ message, onSource }) {
   const [selected, setSelected] = useState(null)
   const { report, sources, cluster_id: cluster } = message
   const source = n => sources[n - 1]
@@ -129,6 +131,6 @@ export function Investigation({ message }) {
         </button>
       })}
     </section>}
-    {selected && <SourcePreview source={source(selected)} number={selected} close={() => setSelected(null)} />}
+    {selected && <SourcePreview source={source(selected)} number={selected} close={() => setSelected(null)} onSource={onSource} />}
   </div>
 }

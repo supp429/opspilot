@@ -6,7 +6,7 @@ from time import sleep
 
 from app.agents.triage import run_triage
 from app.rag.vectors import close_pool
-from app.storage import database as db
+from app.storage import activity, database as db
 
 
 def main():
@@ -23,7 +23,12 @@ def main():
 
 def scan(once):
     while True:
+        started = result = None
         try:
+            try:
+                started = activity.start_scan(once)
+            except Exception:
+                logging.exception("Could not report monitor start.")
             result = run_triage(trigger="background")
             print(f"Checked {result['alerts_considered']} active alerts. "
                   f"Saved {len(result['findings'])} new findings.", flush=True)
@@ -31,6 +36,12 @@ def scan(once):
             if once:
                 raise
             logging.exception("Triage failed. Retrying on the next scan.")
+        finally:
+            if started:
+                try:
+                    activity.finish_scan(started, result)
+                except Exception:
+                    logging.exception("Could not report monitor completion.")
         if once:
             return
         sleep(60)

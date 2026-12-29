@@ -6,7 +6,7 @@ import { engineLabel } from './format.js'
 const triggers = { dashboard: 'Dashboard', background: 'Background', on_demand: 'On demand', assistant: 'Assistant' }
 const localTime = (value) => new Date(value).toLocaleString()
 
-function HistoryDialog({ record, label, onClose, onAsk }) {
+function HistoryDialog({ record, label, onClose, onFinding, onAsk }) {
   const dialog = useRef(null)
   const heading = useId()
   const [result, setResult] = useState(null)
@@ -50,23 +50,27 @@ function HistoryDialog({ record, label, onClose, onAsk }) {
           <ol>{run.finding.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
           <p className="cell-sub">Evidence · {run.evidence.map((row) => row.source_id + ' v' + row.version).join(', ')}</p>
           {run.finding.knowledge?.map((p) => <p className="cell-sub" key={p.chunk_id}>{p.document} · {p.section}</p>)}
+          {onFinding && <button className="text-action" onClick={() => {
+            dialog.current.close()
+            onFinding({ ...run.finding, run_id: run.run_id })
+          }}>Open saved run</button>}
         </details>)}
         {onAsk && current.present && ['firing', 'acknowledged'].includes(current.status) &&
           <button className="btn btn--primary" onClick={() => {
             dialog.current.close()
-            onAsk('Run fresh triage for ' + current.source_id, current.cluster_id)
+            onAsk(record, 'Run fresh triage for ' + current.source_id)
           }}>Run fresh triage in Assistant</button>}
       </>}
     </dialog>
   )
 }
 
-export function RecordHistory({ record, label, onAsk }) {
+export function RecordHistory({ record, label, onFinding, onAsk }) {
   const [open, setOpen] = useState(false)
   if (!record.record_id) return null
   return <>
     <button className="text-action" aria-haspopup="dialog" aria-label={'History for ' + label + ' on ' + record.cluster_id}
       onClick={() => setOpen(true)}><History size={13} />History</button>
-    {open && <HistoryDialog record={record} label={label} onAsk={onAsk} onClose={() => setOpen(false)} />}
+    {open && <HistoryDialog record={record} label={label} onFinding={onFinding} onAsk={onAsk} onClose={() => setOpen(false)} />}
   </>
 }
