@@ -125,7 +125,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .health-total { color: var(--t-muted); font-size: 12px; }
 .health-graphic { flex: 1; display: flex; justify-content: space-around; align-items: center; gap: 9%; margin: 14px 0 20px; }
 .health-ring {
-  flex: none; width: clamp(112px, 12cqi, 144px); aspect-ratio: 1; border-radius: 50%; padding: 10px;
+  --ring-size: clamp(112px, 12cqi, 144px);
+  flex: none; width: var(--ring-size); height: var(--ring-size); border-radius: 50%; padding: 10px;
   background: conic-gradient(var(--danger) var(--critical-end), var(--warning) 0 var(--unhealthy-end), var(--success) 0);
 }
 .health-ring > div {
@@ -226,7 +227,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .overview-incidents { grid-area: queue; }
   .overview-cves { grid-column: span 2; }
   .health-graphic { flex-direction: column; justify-content: center; gap: 18px; }
-  .health-ring { width: 144px; }
+  .health-ring { --ring-size: 144px; }
   .health-legend { width: 100%; flex: none; }
   .hero-actions { flex-shrink: 1; justify-content: end; }
 }
@@ -237,7 +238,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   }
   .overview-cves { grid-column: 1; }
   .health-graphic { flex-direction: row; gap: 9%; }
-  .health-ring { width: 112px; }
+  .health-ring { --ring-size: 112px; }
   .health-legend { flex: 1; gap: 8px; }
   .hero { align-items: flex-start; flex-direction: column; margin-bottom: 14px; }
   .hero-text { display: flex; flex-wrap: wrap; width: 100%; gap: 4px 8px; align-items: center; justify-content: space-between; }
@@ -271,7 +272,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .attention-controls { gap: 4px; }
   .attention-controls .icon-btn { width: 27px; }
   .hero-actions .btn { padding-inline: 8px; font-size: 12px; }
-  .health-ring { width: 94px; padding: 7px; }
+  .health-ring { --ring-size: 94px; padding: 7px; }
   .health-ring span { font-size: 10px; }
 }
 @container clusters (max-width: 465px) {

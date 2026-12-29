@@ -9,6 +9,16 @@ function harness() {
   return { calls, states, session, reply }
 }
 
+test('sessions start and reset over LAN HTTP without crypto.randomUUID', t => {
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  t.after(() => { delete crypto.randomUUID })
+  const { session } = harness()
+  const first = session.state.id
+  assert.match(first, /^[a-f0-9]{32}$/)
+  session.reset('all')
+  assert.notEqual(session.state.id, first)
+})
+
 test('environment changes abort old chat and ignore late answers', async () => {
   const { calls, session, reply } = harness()
   const pending = session.send('Health for ocp-prod01')

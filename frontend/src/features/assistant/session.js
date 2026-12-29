@@ -1,7 +1,14 @@
+function chatId() {
+  // A plain HTTP connection over Wi-Fi exposes getRandomValues but may omit randomUUID.
+  if (crypto.randomUUID) return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 // Keep cancelled requests from adding replies to a different conversation or scope.
 export function createAssistantSession(api, publish, initialEnv = 'prod', remember = () => {}) {
   const blank = (env, cluster_id, context) => ({
-    id: crypto.randomUUID(), env, cluster_id, context, messages: [], loading: false, error: null,
+    id: chatId(), env, cluster_id, context, messages: [], loading: false, error: null,
   })
   let state = blank(initialEnv, null, null)
   let controller = null
