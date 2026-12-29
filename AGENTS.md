@@ -37,13 +37,10 @@ Do not add real company names, systems, people or data.
 - The repo uses SHA-256 object format. Some git tools and CI systems do not support it yet.
 - Never commit secrets (`.env`, API keys, kubeconfigs).
 
-## Roadmap
+## Documentation branch
 
-1. **Done:** one read-only triage agent reading CSV files, plus the dashboard.
-2. Live data from a Kubernetes/OpenShift MCP server, read-only.
-3. RAG over runbooks and past incidents (replaces `backend/app/knowledge.py`).
-4. ServiceNow integration for incidents and changes. Any write needs human approval first.
-5. More agents (remediation, change risk, capacity) under a supervisor.
+This branch preserves the Phase 1 dashboard and CSV-based triage agent.
+See [weekly deliveries](docs/README.md) and the [enhancement tracker](docs/future/README.md).
 
 The agent stays read-only until a phase explicitly adds writes with an approval step.
 
@@ -63,17 +60,20 @@ The agent stays read-only until a phase explicitly adds writes with an approval 
 ## Layout
 
     .agents/skills/            project coding-assistant skills; see its README.md to add one
-    docs/week<n>/             weekly project briefs and sources, maintained on the docs branch
-    backend/app/data.py        only place that reads data; swap for MCP/ServiceNow later
+    docs/week<n>/              delivered work and supporting files for that week
+    docs/future/               shared enhancement tracker and supporting proposals
+    docs/archive/              historical assessments and screenshots
+    backend/app/data.py        reads the Phase 1 sample data
     backend/app/agent.py       LangGraph triage agent
-    backend/app/knowledge.py   runbook rules (RAG later)
+    backend/app/knowledge.py   Phase 1 runbook rules
     backend/app/main.py        FastAPI API, also serves frontend/dist
     data/                      sample CSVs and generate_sample_data.py
     frontend/src/              React app (App.jsx, views.jsx, ui.jsx, app.css)
 
-Weekly documentation starts in `docs/week1/`; next week's material goes in `docs/week2/`.
-Keep PDFs, screenshots, diagrams and editable sources together for each week, and update
-`docs/README.md` when a new week is added. Preserve previous weeks as progress snapshots.
+Keep all open enhancements and target weeks in `docs/future/README.md`.
+Create a numbered folder only when work ships. Keep its PDFs, screenshots,
+diagrams and sources together, link the delivery from `docs/README.md`, and
+remove the delivered scope from the tracker. Preserve original submissions.
 
 ## Run
 

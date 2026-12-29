@@ -1,8 +1,9 @@
 # OpsPilot project analysis: agent and assistant
 
-Week 2 snapshot of the backend on `main` at commit
+Early Week 2 snapshot of the backend on `main` at commit
 [`15e00ad`](https://github.com/supp429/opspilot/commit/15e00ad1e98b0b290ed90313b723a22992b06f6739f73481464e1d3ee87e0987).
-Source links below refer to that version of the code.
+Source links below refer to that version of the code. The [Week 2 RAG walkthrough](submission.md)
+describes the subsequent PostgreSQL and retrieval integration.
 
 **`agent.py` produces triage findings. `assistant.py` answers questions using operational
 data and those findings.** They serve different parts of OpsPilot and run in the same
@@ -13,7 +14,7 @@ Python backend.
 | File | Purpose |
 | --- | --- |
 | [`main.py`][main] | Runs the FastAPI application, exposes API endpoints, calculates dashboard summaries, caches triage results and serves the frontend. |
-| [`data.py`][data] | Reads the CSV files, filters by environment and handles timestamps. This is the data boundary intended for future live integrations. |
+| [`data.py`][data] | Reads the CSV files, filters by environment and handles timestamps. |
 | [`agent.py`][agent] | Investigates related alerts and produces prioritized findings with likely causes and recommended steps. |
 | [`knowledge.py`][knowledge] | Contains predefined troubleshooting playbooks, such as etcd latency, node failures and image-pull problems. |
 | [`assistant.py`][assistant] | Handles chat questions, selects relevant records and returns an answer with sources. |
@@ -80,19 +81,8 @@ invalidating it on the next request.
 The assistant does not independently invoke the triage agent as a tool. The API prepares
 the snapshot and passes it into the assistant's workflow.
 
-## Current behavior and future direction
-
-Both workflows are **read-only** and run in response to requests. They support optional
-Claude responses with deterministic fallbacks. Operational records currently come from
-sample CSV files.
-
-Continuous monitoring and a supervisor coordinating specialist agents are future steps.
-Planned development includes live Kubernetes/OpenShift data through an MCP server, RAG
-over runbooks and past incidents, and ServiceNow integration. `knowledge.py` supplies
-static playbooks today; RAG is intended to replace that knowledge source.
-
-Any future remediation or ServiceNow write requires a human approval step. The current
-agent and assistant provide analysis and recommendations only.
+At this point in Week 2, both workflows ran on request and provided read-only
+analysis of sample CSV records.
 
 [main]: https://github.com/supp429/opspilot/blob/15e00ad1e98b0b290ed90313b723a22992b06f6739f73481464e1d3ee87e0987/backend/app/main.py
 [data]: https://github.com/supp429/opspilot/blob/15e00ad1e98b0b290ed90313b723a22992b06f6739f73481464e1d3ee87e0987/backend/app/data.py

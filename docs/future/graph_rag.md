@@ -1,7 +1,9 @@
 # Graph RAG for OpsPilot
 
-This is a proposal for a future week. The first question to test is whether four
-workloads reporting the same error share the same dependency.
+[Enhancement tracker](README.md)
+
+The first question to test is whether four workloads reporting the same error
+share the same dependency.
 
 The [Week 2 hybrid search design](../week2/rag_database_architecture.md) retrieves
 runbooks and past incident notes using semantic search and BM25. Graph RAG would add
@@ -132,19 +134,18 @@ For the sample investigation, apply the five-minute freshness rule.
 | Operator agent | Identify dependencies and risks before proposing a remediation for human approval. |
 | Assistant | Answer questions such as “Which other applications use this credential?” with supporting records. |
 
-## Suggested implementation sequence
+## Testing the design
 
-1. Complete Week 2 hybrid retrieval with PostgreSQL in Docker, `pgvector`,
-   `pg_textsearch` and cited answers from hosted GPT.
-2. Model the example using sample inventory. Later, collect read-only inventory
-   through the Kubernetes/OpenShift MCP server.
-3. Have the knowledge agent maintain verified relationships and their history.
-4. Add graph retrieval to triage and test the credential rotation scenario with
-   verified, missing and stale observations.
-5. Extend the same queries to change planning. Before a storage upgrade, an
-   operator could ask which applications, namespaces and clusters depend on it.
+Use sample inventory to test the credential rotation scenario with verified,
+missing and stale observations. Repeat the checks with read-only inventory
+from the Kubernetes and OpenShift MCP server when available.
 
-**Open decision.** Once the inventory and queries are clear, evaluate whether
-PostgreSQL relationship tables are sufficient or a dedicated graph database is
-worth operating. The production knowledge store and retrieval software must
+Test the reverse lookup with a planned storage upgrade. An operator should be
+able to identify which applications, namespaces and clusters depend on the
+storage, including workloads with no alerts.
+
+## Storage decision
+
+Compare PostgreSQL relationship tables with a dedicated graph database using
+the same inventory and queries. The production knowledge store and retrieval software must
 remain open source and self-hostable without a vendor subscription.

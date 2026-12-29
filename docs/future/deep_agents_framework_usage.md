@@ -120,14 +120,12 @@ Four sample alerts report unauthorized image pulls in `payments`, `search`,
   with a durable checkpoint. The executor must enforce the approved action and
   target. A revised proposal requires another review.
 
-## Proposed rollout and evaluation
+## Evaluation cases
 
-| Milestone | Scope |
-| --- | --- |
-| Week 2 baseline | Cited hybrid retrieval, structured assistant replies and repeatable LangGraph triage. |
-| Week 3 candidate | Trial a read-only supervisor on a sample shared-registry investigation, subject to framework approval. |
-| Week 4 agent evaluations | Run the same sample cases against the existing workflow and the pilot. Compare correctness, citation support, tool selection, unnecessary calls, latency and cost. |
-| Later | Expand specialist coverage and introduce approved execution with recovery verification in stages. |
+Use the [enhancement tracker](README.md) for the pilot and evaluation schedule.
+Compare the same sample cases across the existing workflow and the proposed
+supervisor. Measure correctness, citation support, tool selection, unnecessary
+calls, latency and cost.
 
 Include the cross-cluster follow-up as a regression case. The assistant should
 answer directly without repeating triage. Test a second snapshot with an

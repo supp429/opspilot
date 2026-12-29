@@ -1,6 +1,10 @@
 # OpsPilot frontend product assessment
 
-**27 December 2026 · Week 2 baseline · Recommendations for discussion**
+**Archived assessment · 27 December 2026**
+
+This review and its screenshots capture the dashboard before the redesign.
+See the [Week 2 results](../week2/overview_and_assistant_summary.md) for what
+shipped and the [enhancement tracker](../future/README.md) for open work.
 
 ## Start here
 
@@ -24,11 +28,11 @@ The choice is open. Keep the fleet summary and assistant within reach.
 themes. Start with visual cleanup and the [Overview redesign](#overview-redesign).
 Use existing data for this pass. Leave new pages and live agent status for later.
 
-- [ ] Compare the current [laptop](screenshots/overview-laptop.png) and [phone](screenshots/overview-mobile.png) views with the layout below.
-- [ ] Agree on the first-screen priority and how to distinguish incident priority from the agent's ranking.
-- [ ] Compact the header and assistant launcher. Move the leading finding and its action into the first screen.
-- [ ] Check the result at 1280 × 800, 1366 × 768, 1440 × 900 and 390 × 844 in both themes.
-- [ ] Confirm that the two environment filters still work independently, without a reload or scroll reset.
+- Compare the current [laptop](screenshots/overview-laptop.png) and [phone](screenshots/overview-mobile.png) views with the layout below.
+- Agree on the first-screen priority and how to distinguish incident priority from the agent's ranking.
+- Compact the header and assistant launcher. Move the leading finding and its action into the first screen.
+- Check the result at 1280 × 800, 1366 × 768, 1440 × 900 and 390 × 844 in both themes.
+- Confirm that the two environment filters still work independently, without a reload or scroll reset.
 
 The first pass succeeds if an engineer can identify the top finding, affected cluster
 and next action without scrolling, then open the right investigation without losing
@@ -183,7 +187,7 @@ each status only when the backend can support it.
 | Verified | Fresh evidence confirms recovery. |
 
 The longer-term workflow is detection, investigation, recommendation, human approval,
-remediation, verification and learning. See the [agent framework discussion](../../future/deep_agents_framework_usage.md).
+remediation, verification and learning. See the [agent framework discussion](../future/deep_agents_framework_usage.md).
 
 ## Navigation and knowledge management
 

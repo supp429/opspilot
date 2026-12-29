@@ -22,16 +22,17 @@ should affect only one card.
   healthy/unhealthy graphic. Firing-alert and not-ready-node counts moved into the
   cluster table.
 - Added a cluster table with firing alerts, unhealthy nodes and degraded operators,
-  with Prod/Test/Dev selection defaulting to Prod.
+  initially filtered to Prod. The final layout displays Production, Test and
+  Development as three groups so engineers can compare them directly.
 - Kept incidents across all environments, ordered by P1/P2/P3 priority.
 - Added a CVE review card using a saved selection from the official Kubernetes CVE
   feed. Cluster matches and triage states are clearly marked as simulated.
 - Kept one "Needs immediate attention" card with previous/next arrows and its own
   All/Prod/Test/Dev selector, defaulting to All.
 
-Feedback led us to remove the top-right environment selector. Each card filter now
+Feedback led us to remove the top-right environment selector. The attention filter
 uses already loaded data without reloading the page or resetting scroll. Cluster
-totals, incidents and CVEs remain fleet-wide, and card filters do not change chat scope.
+totals, incidents and CVEs remain fleet-wide. The filter leaves chat scope unchanged.
 
 ## Assistant integration
 
@@ -41,14 +42,19 @@ operational records and those findings. The API supplies the evidence and reuses
 triage results.
 
 General chat starts across all environments. Contextual Ask actions carry the selected
-cluster into the conversation. Replies include sources and data timestamps, with optional
-Claude responses and a data-based fallback. The assistant remains read-only.
+cluster or record into the conversation. A side panel lets engineers ask questions
+without losing their place in the alert or incident queue. They can reopen saved
+conversations in the same browser.
 
-## Validation and next steps
+For image pull failures, the assistant combines alert evidence with cited passages
+from the [reviewed knowledge base](rag_database_architecture.md). Engineers can
+inspect the retrieved passages and open a saved investigation from the answer.
 
-Before merging the implementation into `main`, we checked backend and frontend tests,
-the production build, and browser behavior for filtering, chat follow-ups, themes and
-mobile layouts. Live cluster integrations, RAG and automated CVE updates remain future
-work. This iteration established the dashboard and conversation flow using sample data.
+## Validation
 
-See [Project analysis: agent and assistant](project_analysis.md) for the backend details.
+We ran backend and frontend tests, built the frontend and checked filtering, chat
+follow-ups, themes and mobile layouts in the browser. The [guided investigation](submission.md)
+shows how to repeat the image pull example with the sample data.
+
+The [early integration snapshot](project_analysis.md) documents the first version
+of the assistant and triage agent.

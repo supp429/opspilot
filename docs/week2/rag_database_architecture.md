@@ -4,25 +4,24 @@ The indexing command prepares reviewed knowledge for search. When an engineer
 asks a question, OpsPilot searches the indexed passages. Both steps use the same
 `knowledge_chunks` table in PostgreSQL 18, running in one local Docker container.
 
-**Week 2 uses LangChain for ingestion and LangGraph for the assistant and triage
-agents.** The [proposed LangGraph ingestion workflow](#proposed-langgraph-ingestion-workflow)
-shows how the same indexing steps could run under LangGraph.
+Week 2 uses LangChain to index reviewed documents. The assistant and triage
+agents use LangGraph to investigate issues and [retrieve guidance](#how-the-agents-retrieve-knowledge).
 
-## How knowledge enters PostgreSQL
+## Ingestion pipeline design
 
 Run `uv run python -m app.rag` from `backend/` to index the [reviewed corpus](https://github.com/supp429/opspilot/tree/main/knowledge).
 The Week 2 sample contains three runbooks and three resolved incident notes.
-LangChain splits them into ten passages. Drafts and operational triage history
-stay out of the corpus.
+The indexer skips drafts and operational triage history.
 
 ```mermaid
 flowchart TD
     R["Reviewed runbooks"] --> P["Validate Markdown and scope"]
-    I["Resolved incident notes"] --> P
-    P --> C["Split by section and attach citation metadata"]
+    I["Reviewed notes from resolved incidents"] --> P
+    P --> C["Split documents into passages by section"]
+    C --> M["Attach source, section, platform and environment"]
     subgraph TX["One PostgreSQL transaction"]
         S["Sync passages with the LangChain indexing API"]
-        V{"Generate embeddings?"}
+        V{"Embeddings enabled?"}
         E["Generate missing or outdated embeddings"]
         K["Commit changes to knowledge_chunks"]
         S --> V
@@ -30,13 +29,15 @@ flowchart TD
         E --> K
         V -->|No| K
     end
-    C --> S
+    M --> S
     K --> B["pg_textsearch · BM25 on search_text"]
-    K --> D["pgvector · 1,536 dimensions per embedding"]
+    K -->|When vectors are available| D["pgvector · 1,536 dimensions per embedding"]
+    B --> A["Ready for retrieval"]
+    D --> A
 ```
 
-Each passage keeps its filename, section, platform and environment. The
-[indexer](https://github.com/supp429/opspilot/blob/main/backend/app/rag/ingestion.py)
+A full first import produces **6 documents, 10 passages and 10 embeddings**.
+The [indexer](https://github.com/supp429/opspilot/blob/main/backend/app/rag/ingestion.py)
 removes obsolete passages and reuses vectors that match the text and embedding
 model. By default, `text-embedding-3-small` generates a 1,536-dimensional vector
 for each passage that needs one.
@@ -44,29 +45,6 @@ for each passage that needs one.
 With `--keywords-only` or no embedding provider, OpsPilot skips new embeddings.
 If an embedding call fails, PostgreSQL rolls back the update and the previous
 index stays available.
-
-## Proposed LangGraph ingestion workflow
-
-A LangGraph `StateGraph` could coordinate the existing ingestion steps and tell
-the operator whether the update succeeded. The graph would pass the prepared
-passages, indexing mode and result between steps.
-
-```mermaid
-flowchart TD
-    Start([START]) --> Prepare["Prepare passages with LangChain"]
-    Prepare --> Valid{"Valid, nonempty corpus?"}
-    Valid -->|No| Reject["Report input error"]
-    Valid -->|Yes| Publish["Publish the index in one transaction"]
-    Publish -->|Committed| Summary["Report index counts"]
-    Publish -->|Rolled back| Failure["Report indexing error"]
-    Reject --> Finish([END])
-    Summary --> Finish
-    Failure --> Finish
-```
-
-The publish node would own the entire transaction shown above. This keeps a
-failed update from exposing new text alongside old vectors. A successful first
-run with embeddings would report **6 documents, 10 passages and 10 embeddings**.
 
 ## How the agents retrieve knowledge
 

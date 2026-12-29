@@ -62,5 +62,7 @@ the source text.
 The assistant can save triage findings without adding them to the reviewed knowledge
 corpus. The operator remains responsible for confirming the cause and applying any fix.
 
-See the [RAG database architecture](rag_database_architecture.md) for the ingestion
-and hybrid search diagrams, plus a proposed LangGraph workflow for indexing.
+The [ingestion diagram](rag_database_architecture.md#ingestion-pipeline-design)
+shows how LangChain indexes reviewed documents in PostgreSQL.
+The [hybrid search diagram](rag_database_architecture.md#how-the-agents-retrieve-knowledge)
+shows how both agents retrieve the indexed passages.

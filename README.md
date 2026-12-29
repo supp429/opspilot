@@ -1,6 +1,6 @@
 # OpsPilot documentation
 
-[OpsPilot overview](https://github.com/supp429/opspilot/blob/main/README.md) · [Local setup](https://github.com/supp429/opspilot/blob/main/README.md#local-development) · [Weekly documentation](docs/README.md)
+[OpsPilot overview](https://github.com/supp429/opspilot/blob/main/README.md) · [Local setup](https://github.com/supp429/opspilot/blob/main/README.md#local-development) · [Delivered work by week](docs/README.md) · [Future enhancements](docs/future/README.md)
 
 ## Week 2 submission
 
@@ -12,7 +12,7 @@ and past incidents, then cites the passages behind its recommended checks.
 
 1. **[Read the one-page brief](docs/week2/OpsPilot-Week-2-Corpus-and-RAG.pdf)** or [open the Markdown version](docs/week2/corpus_and_rag.md).
 2. [Follow the investigation](docs/week2/submission.md) to reproduce the example and check the citations.
-3. [Explore the architecture and supporting documents](docs/README.md#week-2).
+3. [Explore the architecture and supporting documents](docs/week2/README.md).
 
 Use the [main branch](https://github.com/supp429/opspilot/tree/main) to run the Week 2 investigation.
 The application files on this branch preserve the Phase 1 snapshot.
@@ -42,9 +42,9 @@ Set `ANTHROPIC_API_KEY` to have Claude write the triage findings. Without it the
 - `.agents/skills/`: project coding-assistant workflows. See the [skills guide](.agents/skills/README.md) to add one.
 - [Week 1 documentation](docs/week1/README.md) includes the project brief, architecture diagram, screenshots and vibe coding approach.
 - `data/`: clusters, nodes, alerts, incidents, changes CSVs, plus `as_of.txt` (the "now" for sample data)
-- `backend/app/data.py`: the only place that reads CSVs. Swap it for MCP and ServiceNow calls later.
+- `backend/app/data.py`: reads the sample CSV files
 - `backend/app/agent.py`: load_context, correlate, reason, rank
-- `backend/app/knowledge.py`: runbook rules now, RAG in phase 3
+- `backend/app/knowledge.py`: Phase 1 troubleshooting rules
 - `frontend/src`: React, Vite, Adminator, Recharts
 
 ## Sample data
@@ -75,13 +75,5 @@ the previous results while the new data loads.
 
 Backend tests use temporary sample files and disable Claude calls. Frontend tests use Node's
 built-in runner to check request cancellation, late responses and error recovery.
-
-## Roadmap
-
-1. Triage agent on CSV (this)
-2. Live data through the Kubernetes/OpenShift MCP server, read-only
-3. RAG over environment-specific sample runbooks and past incidents
-4. ServiceNow incident and change integration, with approval before any write
-5. More agents (remediation, change-risk, capacity) with a supervisor
 
 </details>
