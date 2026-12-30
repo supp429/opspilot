@@ -2,6 +2,16 @@
 
 [OpsPilot overview](https://github.com/supp429/opspilot/blob/main/README.md) · [Local setup](https://github.com/supp429/opspilot/blob/main/README.md#local-development) · [Delivered work by week](docs/README.md) · [Future enhancements](docs/future/README.md)
 
+## Week 3 submission
+
+**How does OpsPilot take a live Kubernetes alert through triage, human approval and verified recovery?**
+
+[Read the two-page brief](docs/week3/OpsPilot-Week-3-Agentic-System.pdf) · [Open the Markdown version](docs/week3/submission.md)
+
+Follow [the checkout repair](docs/week3/k8s_agents.md) and see how the
+[supervisor uses LangChain Deep Agents](docs/week3/supervisor.md) to investigate
+a separate case involving four namespaces.
+
 ## Week 2 submission
 
 **Why are four workloads on `aks-dev01` failing to pull their images?**

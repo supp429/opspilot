@@ -2,63 +2,60 @@
 
 ## Direction for OpsPilot
 
-**Agreed goal (Option C).** OpsPilot independently investigates a failure, proposes
+**Agreed goal.** OpsPilot independently investigates a failure, proposes
 a remediation and asks an operator to approve it. After approval, it executes the
 agreed action on the approved target and verifies recovery using fresh evidence.
 If verification fails, the investigation stays open.
 
-**Framework recommendation.** Keep LangGraph as the orchestration runtime. Evaluate
-LangChain Deep Agents as a supervisor for investigations where the next check depends
-on what the previous check revealed. Start with a read-only pilot using sample data.
-The framework choice is still open. OpsPilot currently makes no changes to clusters
-or external systems.
+**Central ownership with selective intelligence (C2).** Every investigation
+starts with the LangGraph supervisor. It prioritizes work, delegates Kubernetes
+triage, evaluates the findings and tracks the case through the approval and
+verification stages. The [Week 3 implementation](../week3/supervisor.md)
+uses LangChain Deep Agents selectively for complex sample investigations.
 
-## Which requests need a supervisor?
+**Hierarchical intelligence.** The supervisor assigns objectives. Specialists
+choose checks within their allowed scope, return findings and identify missing
+evidence. Delegation never expands permissions. Monitoring stays deterministic.
+Only the [Week 3 executor](../week3/k8s_agents.md#where-a-human-takes-over)
+can apply an individually approved lab image change.
 
-| Operator request | How OpsPilot should handle it |
+## Routing
+
+| Request | Handling |
 | --- | --- |
-| Is this issue happening in other clusters? | Query active alerts with the same name in the permitted environments. Return a short answer, preserve the original cluster and skip model calls. |
-| Why is this workload in `ImagePullBackOff`? | Use the existing LangGraph triage workflow and [hybrid knowledge search](../week2/rag_database_architecture.md) to present observed symptoms, likely cause, citations and checks. |
-| Did a shared registry change cause these failures? What else could be affected? | Let a supervisor plan the investigation, delegate independent checks and revise the plan as evidence arrives. |
+| Is this issue happening in other clusters? | Direct scoped comparison. No investigation, model call or RAG lookup. |
+| Run fresh triage for an alert | The supervisor assigns the specialist and keeps the existing investigation identity. |
+| Investigate conflicting symptoms or failures across namespaces | The supervisor can delegate additional evidence checks. Conflicting pull errors require human review. |
 
-The current triage graph follows `load_context → correlate → reason → rank`.
-Keep this predictable path for routine triage and the existing background monitor.
-Use the same escalation criteria for a background alert and an operator request.
-For example, escalate when several workloads fail together and the available
-records cannot establish whether they share a dependency.
-
-## Proposed architecture
+## Target architecture
 
 ```mermaid
 flowchart TD
-    Chat[OpsPilot assistant] --> Route{What evidence is needed?}
-    Monitor[Background monitor] --> Triage[LangGraph triage]
-    Route -->|Direct lookup| Lookup[Scoped record query]
-    Route -->|Routine triage| Triage
-    Route -->|Open investigation| Supervisor[Deep Agents supervisor]
-    Triage -->|Unresolved dependency question| Supervisor
+    Chat[OpsPilot assistant] --> Route{Investigation needed?}
+    Route -->|No| Lookup[Scoped lookup]
     Lookup --> DB[(PostgreSQL)]
-    Triage --> DB
-    Supervisor --> Cluster[Cluster investigation]
-    Supervisor --> Changes[Incident and change analysis]
-    Supervisor --> Knowledge[Knowledge retrieval]
-    Supervisor --> CVE[CVE assessment]
-    Cluster --> MCP[Kubernetes and OpenShift MCP]
-    Changes --> SN[ServiceNow]
-    Knowledge --> DB
-    CVE --> Feed[Official CVE feed and inventory]
+    Collector["k8s-monitoring-agent"] -->|Alert records| DB
+    DB -->|Active alerts| Worker[Background triage worker]
+    Worker --> Supervisor[Investigation supervisor]
+    Route -->|Yes| Supervisor
+    Dashboard[Dashboard and record actions] --> Supervisor
+    Supervisor <-->|Assignment and findings| Triage["k8s-triage-agent"]
+    Supervisor <-->|Complex evidence| Planner[Deep Agents]
+    Planner <--> Checks[Scoped evidence checks]
+    Planner <-.-> Future[Future incident, change, knowledge and CVE specialists]
+    Supervisor <-->|Versioned findings| DB
     Supervisor --> Plan[Remediation proposal]
-    Plan --> Review{Operator decision}
+    Plan --> Review{Human decision}
     Review -->|Decline or revise| Hold[Stop and record decision]
-    Review -->|Approve| Execute[Execute approved action]
-    Execute --> Verify[Verify recovery with fresh evidence]
+    Review -->|Approve| Execute[Dedicated executor]
+    Execute --> Verify[Check fresh recovery evidence]
+    Verify -->|Outcome| Supervisor
 ```
 
-The diagram shows the target design. The pilot would use simulated records for
-cluster and change evidence and stop at the proposal. Live integrations and the
-execution path are future work.
+Production integrations and broader execution remain future work.
+The [original pilot](week3_agent_framework.md) records an earlier design.
 
-## Why evaluate Deep Agents?
+## Why Deep Agents?
 
 [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) builds on
 LangChain and LangGraph. Its planning tools let a supervisor split an investigation
@@ -68,7 +65,7 @@ filesystem can hold intermediate findings during long investigations. The
 OpsPilot's own backend with a hosted model.
 
 The tradeoff is additional model calls, latency and variability in the selected
-tools. Start by exposing existing read-only functions as narrowly scoped tools.
+tools. Week 3 limits the planner to scoped, read-only delegates.
 If a complete graph needs to run as a [compiled subagent](https://docs.langchain.com/oss/python/deepagents/subagents),
 adapt its inputs and findings to the required `messages` state. The current triage
 graph uses its own alert and finding fields.
@@ -79,6 +76,9 @@ Four sample alerts report unauthorized image pulls in `payments`, `search`,
 `orders` and `catalog`. The planned window for registry credential rotation
 `CHG004033` ended at 20:54. The first alert fired at 21:05 and incident
 `INC0041169` opened at 21:10. The actual rotation time is unknown.
+
+The following target workflow extends the current sample checks with future
+inventory and execution capabilities.
 
 1. **Check the scope.** Compare firing and acknowledged alerts across eligible
    clusters. In the sample snapshot, all four matches are on `aks-dev01`.
@@ -103,8 +103,8 @@ Four sample alerts report unauthorized image pulls in `payments`, `search`,
 | --- | --- |
 | Alerts, incidents, changes and versioned triage evidence | PostgreSQL operational records and investigation history |
 | Reviewed runbooks and resolved cases | PostgreSQL hybrid search with pgvector and pg_textsearch |
-| Working notes for one investigation | Temporary, isolated Deep Agents workspace |
-| State needed to pause and resume approval | LangGraph checkpoints |
+| Working notes for one investigation | Ephemeral per-case session |
+| State needed to pause and resume approval | PostgreSQL approval ledger. Evaluate checkpoints for longer workflows. |
 | Persistent operator preferences | Revisit if a concrete need emerges. The pilot needs no separate memory service. |
 
 ## Controls before execution
@@ -116,19 +116,18 @@ Four sample alerts report unauthorized image pulls in `payments`, `search`,
   summarize what was verified and what is still unknown.
 - Record tool choices, source IDs, evidence timestamps and costs. Preserve the
   operator's decision, the approved target and the verification result.
-- Before enabling writes, use a [human approval interrupt](https://docs.langchain.com/oss/python/deepagents/human-in-the-loop)
+- For future multi-step approvals, evaluate a [human approval interrupt](https://docs.langchain.com/oss/python/deepagents/human-in-the-loop)
   with a durable checkpoint. The executor must enforce the approved action and
   target. A revised proposal requires another review.
 
 ## Evaluation cases
 
 Use the [enhancement tracker](README.md) for the pilot and evaluation schedule.
-Compare the same sample cases across the existing workflow and the proposed
-supervisor. Measure correctness, citation support, tool selection, unnecessary
+Compare the same sample cases with rules and Deep Agents coordination. Measure correctness, citation support, tool selection, unnecessary
 calls, latency and cost.
 
 Include the cross-cluster follow-up as a regression case. The assistant should
 answer directly without repeating triage. Test a second snapshot with an
 acknowledged match on another cluster, and a third with a match outside the
-operator's permitted environment. The supervisor earns a place in OpsPilot if it
-improves complex investigations while preserving these simple, scoped behaviors.
+operator's permitted environment. Before expanding the supervisor's scope, verify
+that it improves complex investigations while preserving these direct answers.

@@ -77,7 +77,8 @@ and document passages before asking hosted GPT to assess the evidence.
 
 ```mermaid
 flowchart TD
-    M[Monitoring agent] --> T[Triage agent]
+    M["k8s-monitoring-agent"] --> RDB[("PostgreSQL alert records")]
+    RDB --> W["Background triage worker"] --> T["k8s-triage-agent"]
     T --> E[Collect evidence for the affected cluster]
     E --> H[Hybrid search]
     E --> G[Graph retrieval]
@@ -126,8 +127,8 @@ For the sample investigation, apply the five-minute freshness rule.
 
 | Agent or interface | Example use |
 | --- | --- |
-| Monitoring agent | Group alerts that share a verified dependency. |
-| Triage agent | Trace recent changes and identify other workloads at risk. |
+| [Cluster Monitoring Agent](../week3/k8s_agents.md) | Link observations to the verified resources that produced them. |
+| Triage agent | Group alerts that share a verified dependency, trace recent changes and identify other workloads at risk. |
 | Knowledge agent | Refresh relationships and preserve their history and sources. |
 | Change management agent | Estimate which clusters, namespaces and applications a planned upgrade could affect. |
 | CVE agent | Find workloads that depend on a component named in an advisory and flag them for review. |

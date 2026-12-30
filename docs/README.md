@@ -24,6 +24,20 @@ an image pull failure. The walkthrough shows how to check its citations.
 - [Guided investigation](week2/submission.md) · [RAG architecture](week2/rag_database_architecture.md)
 - [All Week 2 deliverables](week2/README.md)
 
+## Week 3
+
+[From alert to verified recovery · Two-page submission](week3/OpsPilot-Week-3-Agentic-System.pdf) · [Markdown](week3/submission.md)
+
+[Investigation supervisor](week3/supervisor.md) covers centralized ownership,
+selective Deep Agents coordination and the sample investigation walkthrough.
+
+[Follow a live Kubernetes investigation](week3/k8s_agents.md) from the alert
+detected by `k8s-monitoring-agent` to the checks, evidence and findings saved by
+`k8s-triage-agent`. Review an exact image replacement before `k8s-admin-agent`
+can apply it and verify recovery in the disposable lab. The [main dashboard
+walkthrough](week3/k8s_agents.md#repeat-the-exercise-from-the-main-dashboard)
+explains how to start another exercise with a separate approval.
+
 ## Future enhancements
 
 Use the [enhancement tracker](future/README.md) for all open work, including

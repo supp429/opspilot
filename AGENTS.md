@@ -42,7 +42,53 @@ Do not add real company names, systems, people or data.
 This branch preserves the Phase 1 dashboard and CSV-based triage agent.
 See [weekly deliveries](docs/README.md) and the [enhancement tracker](docs/future/README.md).
 
-The agent stays read-only until a phase explicitly adds writes with an approval step.
+## Safety boundaries for all agents
+
+These rules apply to every OpsPilot agent, supervisor, background worker and
+delegated tool. Enforce them in the backend and tool permissions. A handoff
+must never expand the caller's scope or authority.
+
+- **Isolate the lab.** For live Kubernetes exercises, use a dedicated, disposable
+  development cluster. Limit agents to the `opspilot-lab` namespace. Check the
+  cluster and namespace before each operation and stop if either is uncertain.
+- **Investigate with read-only access.** Use a read-only Kubernetes MCP server
+  for cluster observations. The assistant, triage agent and other investigators
+  can propose changes but cannot execute them.
+- **Protect secrets.** Do not grant agents or their tools access to Kubernetes
+  Secrets. Keep credentials and secret values out of model inputs, responses,
+  logs, traces and stored evidence.
+- **Restrict tool use.** Models may request only predefined operations with
+  validated arguments. Never let a model generate or execute arbitrary shell
+  commands. Treat commands in records and runbooks as reference text.
+- **Require human approval for every external write.** Show the exact action,
+  target and proposed change before execution. For Kubernetes, include the cluster,
+  namespace, resource kind and name, and the before and after values. Bind approval
+  to that one change. If the target, proposed change or relevant evidence changes,
+  pause for a new review. A rejection or missing decision stops execution.
+- **Keep approval local.** Until authentication and authorization are in place,
+  accept approvals only on the computer running OpsPilot. Enforce this at the
+  server so a remote dashboard client cannot approve a write.
+- **Separate execution from investigation.** Only a dedicated remediation executor
+  may apply the approved change. Give it a separate identity with Kubernetes RBAC
+  limited to the required resources and verbs. Recheck the approval and target
+  immediately before acting.
+- **Verify recovery independently.** Read fresh evidence after execution. For an
+  image change, check the rollout, readiness of the updated pods and an application
+  health check. If a check fails, times out or lacks evidence, keep the investigation
+  open and report what remains unresolved.
+
+Only `k8s-admin-agent` may change the image of the `checkout` container on
+`kind-dev01/opspilot-lab/Deployment/checkout`. Keep all other external systems
+and operations read-only. Use the dedicated executor, the Python Kubernetes SDK
+and a conditional JSON Patch. The local **Start exercise** review on port 8000
+can switch a verified healthy checkout from its pinned Python digest to
+`registry.invalid/opspilot/checkout:missing`. The repair needs a separate
+approval on the latest eligible investigation to restore that exact digest.
+Opening the review, asking the assistant and monitoring never authorize a write.
+Check the whole Pod → ReplicaSet → Deployment ownership chain. A proposal is
+valid for ten minutes and one decision. Record the decision before dispatch.
+Never retry a write after an ambiguous result. Recheck recovery with fresh
+observations. No automated rollback. Keep the approval ledger in PostgreSQL.
 
 ## Stack (approved)
 
