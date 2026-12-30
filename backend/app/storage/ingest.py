@@ -3,7 +3,7 @@
 from psycopg.types.json import Jsonb
 
 from app.core.config import ENVS, SQL_DIR
-from . import database as db, fields, sample_data
+from . import database as db, fields, identifiers, sample_data
 
 SCHEMA = SQL_DIR / "schema.sql"
 
@@ -68,10 +68,13 @@ def _prepare(snapshot):
 
 def import_sample():
     """Serialize imports, preserve removed records and reject partial input changes."""
+    if db.lab_enabled():
+        raise ValueError("Unset OPSPILOT_K8S_LAB before importing sample records.")
     with db.connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(721002)")
         if conn.execute("SELECT to_regclass('operational_state') AS table_name").fetchone()["table_name"] is None:
             conn.execute(SCHEMA.read_text())
+        identifiers.install(conn)
         conn.execute(SCHEMA.with_name("assistant_traces.sql").read_text())
         snapshot, clock = sample_data.read_sample()
         items = _prepare(snapshot)

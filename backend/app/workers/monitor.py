@@ -4,7 +4,7 @@ import asyncio
 import logging
 from time import sleep
 
-from app.agents.triage import run_triage
+from app.agents.supervisor import run_triage
 from app.rag.vectors import close_pool
 from app.storage import activity, database as db
 
@@ -22,6 +22,11 @@ def main():
 
 
 def scan(once):
+    lab = db.lab_enabled()
+    if lab:
+        from app.agents.k8s_monitoring_agent import AGENT, run_k8s_monitoring_agent
+        from app.storage import k8s
+        k8s.initialize()
     while True:
         started = result = None
         try:
@@ -29,8 +34,11 @@ def scan(once):
                 started = activity.start_scan(once)
             except Exception:
                 logging.exception("Could not report monitor start.")
+            if lab:
+                run_k8s_monitoring_agent()
+                print(f"{AGENT} updated the lab snapshot.", flush=True)
             result = run_triage(trigger="background")
-            print(f"Checked {result['alerts_considered']} active alerts. "
+            print(f"investigation-supervisor checked {result['alerts_considered']} active alerts. "
                   f"Saved {len(result['findings'])} new findings.", flush=True)
         except Exception:
             if once:

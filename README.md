@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  OpsPilot brings autonomous triage to Kubernetes and OpenShift, from a single
-  cluster to an entire fleet. Its agents investigate alerts, link related incidents
-  and flag potential vulnerabilities for review. Engineers can ask the built-in
-  assistant to investigate an issue, assess its impact and recommend a fix.
-  OpsPilot learns from reviewed resolutions and applies those lessons to future
-  investigations.
+  OpsPilot helps on-call engineers take a Kubernetes or OpenShift alert from
+  the first sign of trouble to verified recovery. Its agents group related
+  alerts, investigate the cause and bring the evidence, runbooks and proposed
+  fix into one place. Engineers can question the findings in chat and decide
+  whether to approve a change. In the Kubernetes lab, OpsPilot applies the
+  approved fix and checks that the workload is healthy again.
 </p>
 
 <p align="center">
@@ -26,36 +26,52 @@
 </p>
 
 <p align="center">
+  <em>“The Overview should tell me how healthy my infrastructure is, what OpsPilot is doing about it, and where it needs my help.”</em>
+</p>
+
+<p align="center">
   <a href="assets/opspilot-dashboard.png">
-    <img src="assets/opspilot-dashboard.png" width="600" alt="OpsPilot Overview in dark mode showing fleet health, the top-ranked finding, clusters grouped by environment, open incidents and CVEs to review">
+    <img src="assets/opspilot-dashboard.png" width="600" alt="OpsPilot Overview in dark mode with Ask OpsPilot, fleet health, investigation progress, items needing attention, agent activity, outcomes and knowledge">
   </a>
 </p>
 
 ## Features
 
-- **Fleet health.** Compare Kubernetes and OpenShift clusters across production, test and development. See which issues need immediate attention.
-- **Alerts and incidents.** Search and filter by cluster, environment, status, severity or priority. Spot unassigned incidents and open related investigations.
-- **Autonomous triage.** OpsPilot groups related alerts and ranks findings by urgency. Investigations run automatically when evidence changes or on demand.
-- **AI assistant.** Ask what changed and which workloads are affected without leaving an alert or incident. Resume saved conversations from the investigation.
-- **Investigation history.** Compare runs and inspect the exact alerts, incidents and changes behind each recommendation.
-- **Agent activity.** Check the last successful scan, review recent investigations and see which firing alerts fall outside the ranked findings.
-- **Knowledge Base and cited guidance.** Search reviewed runbooks and resolved incidents by platform and environment. Follow a citation to the exact passage behind a recommendation.
-- **Continuous self-learning.** OpsPilot draws on new runbooks and incident resolutions as your team reviews and publishes them.
-- **Vulnerability review.** Prioritize Kubernetes CVEs by severity, see which clusters need an exposure check and open the official advisory.
+- **Fleet health.** See cluster health across production, test and development, track investigations in progress and open the decisions that need your attention.
+- **Live Kubernetes monitoring.** The [Kubernetes MCP server](backend/lab/README.md) gives the monitoring agent access to pod status and events in an isolated cluster. A current image pull failure opens an alert even when the dashboard is closed.
+- **Autonomous triage.** A supervisor groups related alerts, ranks investigations and assigns the triage agent. The agent chooses follow-up checks, cites the evidence and flags uncertainty for human review.
+- **Contextual assistant.** Ask a question from Overview or press Ctrl+K (Cmd+K on Mac) in an investigation. Request fresh triage, compare assessments or ask why the supervisor requested human review.
+- **Investigation history.** Follow one timeline from detection through recovery. Expand each entry to see who acted, the evidence they used and what changed. Earlier assessments keep their original sources.
+- **[Human review](backend/lab/README.md#handle-needs-review).** Add context, request a specific check or escalate an investigation. Record false positives and verify manual repairs from the same timeline.
+- **Human-in-the-loop remediation.** Review the exact image replacement for the lab’s checkout workload. A local approval authorizes one change. OpsPilot then checks the rollout, replacement pod and application health.
+- **Alerts, incidents and CVEs.** Filter queues by environment, priority or status. Review possible cluster exposure against the official Kubernetes advisories. Current CVE matches use simulated inventory.
+- **Agent activity.** Check the last successful scan, see which alerts have been investigated and review the checks each agent performed.
+- **Knowledge and continuous self-learning.** Publish reviewed runbooks and incident resolutions to improve future investigations. The Knowledge dashboard shows indexing coverage, and citations open the exact passage behind a recommendation.
 
 ## Architecture
 
+The React dashboard and assistant use FastAPI. Background scans and on-demand
+requests reach the same [LangGraph supervisor](backend/README.md#investigation-supervisor).
+It owns the investigation while the triage agent decides which evidence to check next.
+
 <p align="center">
   <a href="assets/opspilot-architecture.png">
-    <img src="assets/opspilot-architecture.svg" width="100%" alt="The assistant and background monitor share a LangGraph triage agent. Both agents use PostgreSQL for operational records and knowledge retrieval, with optional hosted GPT. Live MCP integrations and human-approved remediation are planned.">
+    <img src="assets/opspilot-architecture.svg" width="100%" alt="The dashboard assistant and Kubernetes MCP monitor feed a LangGraph supervisor. It assigns triage, optionally delegates sample checks through Deep Agents, and saves evidence in PostgreSQL. A local engineer approves the lab image change before the admin agent applies it and verifies recovery.">
   </a>
 </p>
+
+- **Live Kubernetes lab.** The monitoring agent reads pod status and events through the Model Context Protocol (MCP). Supervision runs locally. Only the admin agent can change the checkout image, using a separate Kubernetes identity and the Python SDK.
+- **Sample fleet.** For complex cases, [LangChain Deep Agents](backend/app/agents/supervisor/planner.py) can delegate checks on symptoms, incident timing and runbook coverage. The supervisor falls back to local rules if the planner is unavailable.
+- **Shared knowledge.** PostgreSQL separates live and sample records. Both workflows can search reviewed guidance through LangChain using BM25 keyword search and optional pgvector similarity search.
 
 ## Local development
 
 Start with Docker Compose, [uv](https://docs.astral.sh/uv/), Python 3.12+ and Node.js
 with npm (22.12+ or 20.x from 20.19 onward). The local setup uses the bundled dataset
-and runs without an AI provider key.
+and runs without an AI provider key. The optional [Kubernetes lab](backend/lab/README.md)
+monitors live pod status and events through MCP. Add the lab to the
+[main dashboard](backend/lab/README.md#use-the-combined-fleet) to review a
+live alert, inspect the investigation, approve a repair and verify recovery.
 
 ### Configure the database
 
@@ -136,16 +152,17 @@ database running. The tests create and remove temporary schemas.
 
 ## Project layout
 
-The React dashboard calls a FastAPI backend that runs two LangGraph workflows.
-The assistant handles conversations and can invoke the same triage agent that runs
-in the background. PostgreSQL keeps operational history separate from the reviewed
+The React dashboard calls a FastAPI backend. In the live lab, `k8s-monitoring-agent`
+detects failures and publishes alerts. Both the background worker and the assistant
+ask the supervisor to assign `k8s-triage-agent`. Only `k8s-admin-agent` can apply
+a reviewed image update. PostgreSQL keeps operational history separate from the reviewed
 knowledge used for retrieval-augmented generation (RAG).
 
 | Component | Location |
 | --- | --- |
 | Dashboard and chat | [React views, components and API client](frontend/src/) |
 | Application server | [FastAPI entry point](backend/app/main.py), [API routes](backend/app/api/) and [operational queries](backend/app/tools/) |
-| Agents | [Assistant](backend/app/agents/assistant/), [triage](backend/app/agents/triage/) and [background monitor](backend/app/workers/monitor.py) |
+| Agents | [Investigation supervisor](backend/app/agents/supervisor/), [Assistant](backend/app/agents/assistant/), [k8s-monitoring-agent](backend/app/agents/k8s_monitoring_agent/), [k8s-triage-agent](backend/app/agents/k8s_triage_agent/), [k8s-admin-agent](backend/app/agents/k8s_admin_agent/) and [background worker](backend/app/workers/monitor.py) |
 | Knowledge retrieval | [Runbooks and resolved incidents](knowledge/) and [LangChain indexing and retrieval](backend/app/rag/) |
 | Model services | [Providers and embeddings](backend/app/llm/) and [usage and answer traces](backend/app/observability/) |
 | Data and history | [Local dataset](data/) and [record storage and SQL](backend/app/storage/) |
@@ -157,16 +174,10 @@ indexing, data imports and API details.
 
 ## Roadmap
 
-- **MCP integrations.** Use the Model Context Protocol (MCP) to connect to Kubernetes
-  and OpenShift for live cluster data, Dynatrace for monitoring and ServiceNow for
-  incident and change management.
-- **Dependency tracing.** Identify shared infrastructure behind failures and see
-  which workloads a change could affect.
-- **Broader investigation coverage.** Expand the runbook library and evaluate agent
-  recommendations against resolved incidents.
-- **Autonomous CVE triage.** Monitor the official Kubernetes CVE feed, check new
-  advisories against cluster inventory and propose fixes for affected components.
-- **Human-in-the-loop approval.** Require explicit human approval of the action and
-  its target before every write to a cluster or connected system.
-- **Multi-agent remediation.** Coordinate specialized agents to assess risk and
-  capacity, apply approved fixes and verify recovery.
+- **Agent evaluations.** Measure investigation quality, tool selection, citation accuracy, handoffs, time to recovery and model cost against repeatable cases.
+- **Production monitoring.** Deploy a persistent Kubernetes MCP server over Streamable HTTP. Extend coverage to more workload failures, node health and OpenShift operators.
+- **External integrations.** Ingest Prometheus Alertmanager alerts and connect Dynatrace and ServiceNow through MCP for monitoring, incident and change context.
+- **Dependency analysis.** Trace shared infrastructure across clusters and distinguish verified dependencies from suspected links.
+- **Knowledge management.** Have a knowledge agent draft runbook updates from verified resolutions and flag stale guidance for review.
+- **Autonomous CVE triage.** Refresh the official feed, check advisories against actual inventory and propose actions for affected clusters.
+- **Production approvals and remediation.** Authenticate approvers, enforce role-based permissions and extend the supervised workflow to more changes with risk, capacity and recovery checks.

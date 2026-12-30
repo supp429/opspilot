@@ -13,12 +13,14 @@ def _data_answer(state):
     rows, topic = state["records"], state["topic"]
     scope = state["cluster_id"] or ("all environments" if state["env"] == "all" else state["env"])
     if not rows:
-        return f"No matching {topic} records in the current snapshot for {scope}. This does not establish that there are no issues outside this sample data."
+        return f"No matching {topic} records in the current snapshot for {scope}. This does not establish that there are no issues outside this snapshot."
     lines = []
     for r in rows[:12]:
         cid = r["cluster_id"]
         if topic == "cluster":
-            lines.append(f"• {cid}: {r['status']}, {r['firing_alerts']} firing alerts ({r['critical_alerts']} critical), {r['nodes_not_ready']}/{r['node_count']} nodes not ready.")
+            nodes = ("node health outside monitoring scope" if r["node_count"] is None else
+                     f"{r['nodes_not_ready']}/{r['node_count']} nodes not ready")
+            lines.append(f"• {cid}: {r['status']}, {r['firing_alerts']} firing alerts ({r['critical_alerts']} critical), {nodes}.")
         elif topic == "incident":
             lines.append(f"• P{r['priority']} · {r['incident_number']} · {cid} · {r['state']}: {r['short_description']}")
         elif topic == "alert":
@@ -30,7 +32,9 @@ def _data_answer(state):
         else:
             lines.append(f"• {r['advisory_id']} · {r['severity']} · {cid} · {r['triage_status']}: {r['title']}\n{r['potential_impact']} Next: {r['next_step']}")
     intro = f"{len(rows)} {topic} record(s) for {scope}."
-    if topic == "cluster":
+    if topic == "cluster" and state["snapshot"].get("lab"):
+        intro = "Monitoring covers image pull failures in the opspilot-lab namespace only."
+    elif topic == "cluster":
         unhealthy = sum(r["status"] != "healthy" for r in rows)
         intro = f"{scope}: {len(rows)} clusters, {len(rows) - unhealthy} healthy and {unhealthy} unhealthy (critical or degraded)."
     if topic == "triage":
@@ -57,7 +61,8 @@ def _record_report(topic, rows):
     totals = dict(Counter(str(r[group]) for r in rows))
     if topic == "cluster":
         totals.update(firing_alerts=sum(r["firing_alerts"] for r in rows),
-                      nodes_not_ready=sum(r["nodes_not_ready"] for r in rows))
+                      nodes_not_ready=(None if any(r["nodes_not_ready"] is None for r in rows)
+                                       else sum(r["nodes_not_ready"] for r in rows)))
     return {"kind": topic, "totals": totals, "rows": [{k: row[k] for k in fields[topic]} for row in rows]}
 
 

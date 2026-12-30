@@ -3,11 +3,11 @@ aks-dev01,dev,Azure AKS,1.31.3,eastus2,6,0,0,0,231.0,,38.7,55.2,270,20
 aks-test01,test,Azure AKS,1.31.3,eastus2,10,2,0,0,210.0,,48.1,56.9,460,0
 aks-prod01,prod,Azure AKS,1.30.7,eastus2,20,4,1,0,250.0,,60.8,73.0,1000,3
 eks-dev01,dev,Amazon EKS,1.31,us-east-1,6,0,0,0,198.0,,44.2,49.8,348,0
-eks-test01,test,Amazon EKS,1.31,us-east-1,10,2,0,0,185.0,,58.4,68.8,410,1
+eks-test01,test,Amazon EKS,1.31,us-east-1,10,2,0,0,185.0,,58.4,68.8,410,0
 eks-prod01,prod,Amazon EKS,1.30,us-east-1,20,4,2,0,193.0,,78.9,58.1,860,12
-gke-dev01,dev,Google GKE,1.31.4-gke.1,us-central1,6,0,0,0,252.0,,43.9,54.5,246,2
+gke-dev01,dev,Google GKE,1.31.4-gke.1,us-central1,6,0,0,0,252.0,,43.9,54.5,246,0
 gke-test01,test,Google GKE,1.31.4-gke.1,us-central1,10,2,0,1,208.0,,61.0,70.7,450,0
-gke-prod01,prod,Google GKE,1.30.8-gke.2,us-central1,20,4,0,0,206.0,,71.5,70.4,880,3
-ocp-dev01,dev,OpenShift,4.17.6,dc1,6,0,0,0,213.0,8.6,51.0,49.6,306,3
-ocp-test01,test,OpenShift,4.17.6,dc1,10,2,0,0,182.0,9.2,53.8,48.7,580,3
+gke-prod01,prod,Google GKE,1.30.8-gke.2,us-central1,20,4,0,0,206.0,,71.5,70.4,880,0
+ocp-dev01,dev,OpenShift,4.17.6,dc1,6,0,0,0,213.0,8.6,51.0,49.6,306,0
+ocp-test01,test,OpenShift,4.17.6,dc1,10,2,0,0,182.0,9.2,53.8,48.7,580,0
 ocp-prod01,prod,OpenShift,4.16.24,dc1,20,4,0,1,632.0,129.7,54.1,74.0,1160,8

@@ -21,6 +21,6 @@ class SampleDataTest(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {"ANTHROPIC_API_KEY": "", "OPENAI_API_KEY": "",
                                                   "OPENROUTER_API_KEY": "", "LLM_PROVIDER": "",
                                                   "LLM_MODEL": "", "EMBEDDING_MODEL": "", "OPSPILOT_GPT_MODEL": "",
-                                                  "OPSPILOT_STORAGE": "csv", "OPSPILOT_SAVE_TRACES": ""}))
+                                                  "OPSPILOT_SUPERVISOR": "rules", "OPSPILOT_STORAGE": "csv", "OPSPILOT_SAVE_TRACES": ""}))
         triage_api._triage_cache.clear()
         self.addCleanup(triage_api._triage_cache.clear)

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
-import { findingQuestion } from '../triage/question.js'
+import { findingQuestion, focusAlert } from '../triage/question.js'
 import { recordId, recordKind } from './queue.js'
 
-export function useRecordActions({ begin, navigate, dashboard, route }) {
+export function useRecordActions({ begin, navigate, dashboard, refreshed, route }) {
   const [panel, updatePanel] = useState(null)
   const [pending, setPending] = useState(null)
   const [error, setError] = useState('')
@@ -12,12 +12,12 @@ export function useRecordActions({ begin, navigate, dashboard, route }) {
   useEffect(() => () => {
     active.current?.abort()
     active.current = null
-  }, [dashboard, route])
+  }, [refreshed, route])
   useEffect(() => {
     setPending(null)
     updatePanel(null)
     setError('')
-  }, [dashboard, route])
+  }, [refreshed, route])
 
   function setPanel(next) {
     // Dismissing a detail panel must not navigate away when a slow run finishes.
@@ -30,7 +30,7 @@ export function useRecordActions({ begin, navigate, dashboard, route }) {
     updatePanel(next)
   }
   function onFinding(f) {
-    navigate('triage', f.cluster_id, f.id, { runId: f.run_id, env: f.environment })
+    navigate('triage', f.cluster_id, f.id, { runId: f.run_uid || f.run_id, env: f.environment })
   }
   async function onRun(row) {
     if (active.current) return
@@ -39,7 +39,7 @@ export function useRecordActions({ begin, navigate, dashboard, route }) {
     setPending(row.alert_id)
     setError('')
     try {
-      const result = await api.investigate(row.record_id, row.environment, request.signal)
+      const result = await api.investigate(row.record_uid || row.record_id, row.environment, request.signal, row.cluster_id)
       if (!request.signal.aborted) onFinding(result.findings[0])
     } catch (e) {
       if (!request.signal.aborted) setError(e.message)
@@ -60,8 +60,8 @@ export function useRecordActions({ begin, navigate, dashboard, route }) {
     }
     setPanel({ row, chatting })
   }
-  function onChat(f) {
-    begin(findingQuestion(f), f.cluster_id, { id: f.alert_ids[0], title: f.title, cluster: f.cluster_id,
+  function onChat(f, message = findingQuestion(f), evidence) {
+    begin(message, f.cluster_id, { id: focusAlert(f, evidence), title: f.title, cluster: f.cluster_id,
       runId: f.run_id, findingId: f.id, env: f.environment })
     setPanel({ chatting: true })
   }

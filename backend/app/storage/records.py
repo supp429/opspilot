@@ -1,5 +1,5 @@
 """Read the same operational record shapes from PostgreSQL or CSV fixtures."""
-from datetime import datetime
+from datetime import datetime, UTC
 
 import pandas as pd
 
@@ -17,13 +17,16 @@ def triage_revision() -> str:
 def as_of() -> datetime:
     if db.enabled():
         with db.connect() as conn:
-            return db.state(conn)["sample_time"] or datetime.now()
+            snapshot = db.state(conn)
+            if db.lab_enabled():
+                return snapshot["imported_at"].astimezone(UTC).replace(tzinfo=None)
+            return snapshot["sample_time"] or datetime.now()
     return sample_data.sample_clock() or datetime.now()
 
 
 def _unpack(kind, row):
     item = row["attributes"]
-    item.update(record_id=row["record_id"], record_version=row["record_version"],
+    item.update(record_id=row["record_id"], record_uid=row["record_uid"], record_version=row["record_version"],
                 cluster_id=row["cluster_id"])
     item[IDS[kind]] = row["source_id"]
     if kind != "node":

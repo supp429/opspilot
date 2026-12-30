@@ -28,7 +28,7 @@ def validate(answer, references, mode):
     if mode == "comparison":
         if summary_kinds != {"knowledge"} or answer.steps or not answer.assessment:
             raise ValueError("Expected a cited historical comparison")
-        if re.search(r"\b(?:this|same|current) cluster\b|\b(?:aks|eks|ocp|gke)-(?:prod|test|dev)\d+\b",
+        if re.search(r"\b(?:this|same|current) cluster\b|\b(?:aks|eks|ocp|gke|kind)-(?:prod|test|dev)\d+\b",
                      answer.summary.text + " " + answer.assessment.text, re.I):
             raise ValueError("Historical case does not establish cluster identity")
     if any(r["kind"] == "alert" for r in references) and "alert" not in cited:
@@ -70,7 +70,12 @@ def local(references, mode, *, purpose=None):
 
     assessment = None
     steps = []
-    if runbooks:
+    if triage and triage.get("investigation_steps") and mode == "investigation":
+        assessment = cite(triage["finding"]["likely_cause"], triage)
+        steps = [cite(step, triage) for step in triage["finding"]["steps"]]
+        if runbooks:
+            steps.append(cite(runbooks[0]["excerpt"], runbooks[0]))
+    elif runbooks:
         diagnostics = [d for d in runbooks if d.get("section_type") == "diagnosis"]
         recovery = next((d for d in runbooks if d.get("section_type") in ("recovery", "verification")), None)
         if purpose == "verification" and recovery:
@@ -148,6 +153,9 @@ def present(answer, refs, mode, cluster, environment):
         report["timeline"] = _timeline(refs, cite)
         if triage:
             report["triage"] = cite(triage)
+            if triage.get("needs_review"):
+                notice = triage.get("supervisor_summary") or "An engineer needs to review this finding."
+                report["notice"] = (report.get("notice", "") + " " + notice).strip()
     if answer:
         report["steps"] = [block(step) for step in answer.steps]
     if mode == "recovery" and alerts:
@@ -175,7 +183,7 @@ def _text(report, sources, cluster):
         lines.append("Affected namespaces · " + ", ".join(dict.fromkeys(a["namespace"] for a in rows)) + f" [{n}]")
     if n := report.get("triage"):
         ref = sources[n - 1]
-        lines.append((f"Saved fresh triage {ref['label'].lower()}." if ref["triggered_now"] else ref["label"]) + f" [{n}]")
+        lines.append(("Saved fresh triage run." if ref["triggered_now"] else ref["label"]) + f" [{n}]")
     for event in report["timeline"]:
         lines.append(f"{event['at']} · {event['text']} [{event['source']}]")
     for i, step in enumerate(report["steps"], 1):

@@ -1,48 +1,32 @@
-import { ChevronLeft, ChevronRight, MessageSquare, ScanSearch, TriangleAlert } from 'lucide-react'
-import { Badge } from '../../components/Badge.jsx'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Card } from '../../components/Card.jsx'
-import { SEV } from '../../components/Status.jsx'
-import { findingQuestion } from '../triage/question.js'
-import { environments, EnvironmentSwitch } from './EnvironmentSwitch.jsx'
+import { EnvironmentSwitch } from './EnvironmentSwitch.jsx'
+import { advisoryCount } from './operations.js'
 
-export function Attention({ triage, selection, onSelect, onAsk, onNav }) {
-  const { env, id } = selection
-  const findings = triage.findings.filter(f => env === 'all' || f.environment === env)
-  const current = Math.max(0, findings.findIndex(f => f.id === id))
-  const f = findings[current]
-  const move = step => onSelect({ env, id: findings[(current + step + findings.length) % findings.length].id })
-
-  return <Card className="overview-attention" title={<><TriangleAlert />Needs immediate attention</>}
-    action={<EnvironmentSwitch env={env} onChange={env => onSelect({ env, id: null })} />}>
-    <div className="attention-body" aria-live="polite" aria-atomic="true">
-      {f ? <>
-        <div className="attention-meta">
-          <Badge kind={SEV[f.severity].badge}>{SEV[f.severity].label}</Badge>
-          <span className="cell-mono">{f.cluster_id}</span>
-          <span>{environments.find(item => item.id === f.environment)?.label}</span>
-          <span>{f.confidence} confidence</span>
-        </div>
-        <h3>{f.title}</h3>
-        <p>{f.impact}</p>
-      </> : <p className="empty-note">No findings need attention in this scope.</p>}
-    </div>
-    <div className="attention-footer">
-      {f && <>
-        <button type="button" className="btn btn--primary" onClick={() => onNav('triage', f.cluster_id, f.id)}>
-          <ScanSearch />Investigate
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={() => onAsk(findingQuestion(f), f.cluster_id,
-          { id: f.alert_ids[0], title: f.title, cluster: f.cluster_id, env: f.environment, runId: f.run_id, findingId: f.id })}>
-          <MessageSquare />Ask OpsPilot
-        </button>
-      </>}
-      <div className="attention-controls">
-        <button type="button" className="icon-btn" aria-label="Previous finding" disabled={findings.length < 2} onClick={() => move(-1)}><ChevronLeft /></button>
-        <span title="Ranked by alert severity and count, related incident priority and environment">
-          <span className="rank-label">Agent rank </span>{f ? current + 1 : 0} of {findings.length}
-        </span>
-        <button type="button" className="icon-btn" aria-label="Next finding" disabled={findings.length < 2} onClick={() => move(1)}><ChevronRight /></button>
-      </div>
+export function Attention({ ops, incidents, advisories, env, onSelect, onNav }) {
+  const scoped = row => env === 'all' || row.environment === env
+  const cases = ops?.cases.filter(scoped)
+  const pending = ops?.changes.filter(c => scoped(c) && c.state === 'pending').length
+  const ready = cases?.filter(c => c.live && c.stage === 'triaged').length
+  const items = [
+    ['Pending approvals', pending, 'warning', 'approvals', { stage: 'pending', env }],
+    ...(ready ? [['Live findings', ready, 'primary', 'triage', { queue: true, stage: 'live', env }]] : []),
+    ['P1 incidents', incidents.filter(r => scoped(r) && r.priority === 1).length,
+      'danger', 'incidents', { filters: { level: 'P1', env: env === 'all' ? '' : env } }],
+    ['Investigations to review', cases?.filter(c => c.stage === 'review').length,
+      'warning', 'triage', { queue: true, stage: 'review', env }],
+    ['CVEs awaiting triage', advisoryCount(advisories.filter(r => scoped(r) && r.triage_status === 'Needs triage')),
+      'purple', 'vulnerabilities', { filters: { pending: true, env } }],
+  ]
+  return <Card className="overview-attention" title={<><TriangleAlert/>Needs your attention</>}
+    action={<EnvironmentSwitch env={env} onChange={onSelect}/>}>
+    <div className="compact-list">
+      {items.map(([label, count, color, view, options]) =>
+        <button key={label} disabled={count == null} onClick={() => onNav(view, null, null, options)}>
+          <span className="signal" style={{ '--tone': count ? 'var(--' + color + ')' : 'var(--t-light)' }}/>
+          {label}<strong className={color === 'danger' && count ? 'critical-text' : ''}>{count ?? '—'}</strong>
+          <ChevronRight size={14}/>
+        </button>)}
     </div>
   </Card>
 }

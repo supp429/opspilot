@@ -14,7 +14,7 @@ from psycopg import sql
 
 from app import main, rag
 from app.agents.assistant.schemas import CitedAnswer
-from app.agents.triage import reasoning, run_triage
+from app.agents.k8s_triage_agent import reasoning, run_triage
 from app.api import triage as triage_api
 from app.llm import providers
 from app.rag.citations import Claim
@@ -73,7 +73,9 @@ class PostgresTests(SampleDataTest):
             for kind in fields.FILES:
                 with self.subTest(kind=kind):
                     rows = fields.to_records(data._load(kind))
-                    self.assertEqual([{k: v for k, v in row.items() if k not in ("record_id", "record_version")}
+                    self.assertEqual(len({row["record_uid"] for row in rows}), len(rows))
+                    self.assertEqual([{k: v for k, v in row.items()
+                                       if k not in ("record_id", "record_uid", "record_version")}
                                       for row in rows], expected[kind])
             self.assertEqual(self.client.get("/api/overview").json()["storage"], "postgres")
             self.assertEqual(len(self.ask("Show ImagePullBackOff alerts on aks-dev01")["sources"]), 4)
@@ -101,6 +103,40 @@ class PostgresTests(SampleDataTest):
         self.assertEqual(len(history.list_records(kind="cve")), 3)
         self.assertEqual(history.list_records(kind="cve_assessment"), [])
         self.assertEqual(overview()["vulnerabilities"], [])
+
+    def test_public_ids_preserve_history_and_correlated_alerts_share_one_case(self):
+        from uuid import UUID
+        from app.storage import identifiers
+
+        original = history.list_records(source_id="ALR-364742")[0]
+        uid = UUID(original["record_uid"])
+        first = self.client.post(f"/api/records/{uid}/triage?env=dev").json()["findings"][0]
+        with db.connect() as conn:
+            identifiers.install(conn)
+        self.assertEqual(self.client.get(f"/api/records/{uid}/history?env=prod").status_code, 404)
+        self.assertEqual(self.client.post(f"/api/records/{uuid4()}/triage").status_code, 404)
+
+        def add_alert(frame):
+            alert = frame[frame.alert_id == "ALR-364742"].iloc[0].copy()
+            alert["alert_id"] = "ALR-999099"
+            frame.loc[len(frame)] = alert
+
+        self.modify("alerts.csv", add_alert)
+        latest = run_triage("dev", trigger="on_demand", target=self.alert)["findings"][0]
+        self.assertEqual(first["investigation_uid"], latest["investigation_uid"])
+        self.assertNotEqual(first["run_uid"], latest["run_uid"])
+        path = "/api/investigations/" + first["run_uid"]
+        self.assertEqual(self.client.get(path + "?env=prod").status_code, 404)
+        detail = self.client.get(path + "?env=dev").json()
+        self.assertEqual(len(detail["subjects"]), 5)
+        self.assertEqual(len({r["record_uid"] for r in detail["subjects"]}), 5)
+        self.assertNotIn("ALR-999099", detail["finding"]["alert_ids"])
+        self.assertEqual([len(v["alert_ids"]) for v in detail["versions"]], [5, 4])
+        saved = self.client.get(f"/api/records/{uid}/history?env=dev").json()
+        self.assertEqual(saved["record_id"], self.alert)
+        self.assertEqual(saved["record_uid"], str(uid))
+        self.assertEqual(len(saved["versions"]), 1)
+        self.assertEqual(len(saved["runs"]), 2)
 
     def test_history_and_reimport_do_not_destroy_evidence(self):
         result = triage_api.triage("dev")
@@ -152,6 +188,12 @@ class PostgresTests(SampleDataTest):
 
         self.modify("alerts.csv", acknowledge)
         self.assertEqual(scan(), [])
+        image, = run_triage("dev")["findings"]
+        self.assertIn("ALR-364742", image["alert_ids"])
+        self.assertNotIn("ALR-364742", image["firing_alert_ids"])
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 1)
+        self.assertEqual(len(history.record_history(self.alert)["runs"][0]["evidence"]), 6)
+        self.assertEqual(len(self.client.get("/api/operations").json()["cases"]), 2)
 
         def escalate(frame):
             frame.loc[frame.alert_id == "ALR-364742", "severity"] = "critical"
@@ -163,6 +205,77 @@ class PostgresTests(SampleDataTest):
         self.assertEqual([r["version"] for r in runs], [3, 1])
         self.assertEqual(runs[0]["finding"]["severity"], "critical")
         self.assertEqual(runs[0]["triggered_by"], "background")
+
+    def test_supervisor_owns_shared_history_and_preserves_handoff(self):
+        from app.agents.supervisor import coordination, planner
+        from app.agents.supervisor.lifecycle import OWNER
+
+        def handoff(provider, review):
+            review.calls += 1
+            review.check("timeline", by="deepagents")
+            return "HANDOFF"
+
+        provider = providers.Provider("openrouter", "test-only", "openai/test")
+        with patch.object(coordination, "_provider", return_value=provider), \
+                patch.object(planner, "coordinate", side_effect=handoff) as plan:
+            background = run_triage("dev", trigger="background")["findings"]
+            self.assertEqual(len(background), 2)
+            self.assertEqual(run_triage("dev", trigger="background")["findings"], [])
+            image = self.client.get("/api/triage?env=dev").json()["findings"][0]
+            plan.assert_called_once()
+        self.assertEqual(image["run_uid"], background[0]["run_uid"])
+        self.assertEqual(image["supervision"]["outcome"], "review")
+        case = next(c for c in self.client.get("/api/operations").json()["cases"]
+                    if c["run_uid"] == image["run_uid"])
+        self.assertEqual((case["owner"], case["stage"]), (OWNER, "review"))
+        reply = self.ask("Run fresh triage for ALR-364742")
+        self.assertIn("supervisor_summary", str(reply["trace"]["records"]))
+        detail = self.client.get("/api/investigations/" + image["run_uid"]).json()
+        self.assertEqual((detail["owner"], detail["stage"]), (OWNER, "review"))
+        latest, prior = detail["versions"]
+        self.assertEqual(prior["supervision"], image["supervision"])
+        self.assertEqual(latest["supervision"]["mode"], "rules")
+        self.assertEqual(latest["triggered_by"], "assistant")
+        self.assertEqual(latest["supervision"]["checks"][1]["sources"], ["CHG004033", "INC0041169"])
+        self.assertEqual(detail["investigation_uid"], image["investigation_uid"])
+        focus = dict(env="dev", cluster_id="aks-dev01", focus_id="ALR-364742", focus_run_id=prior["run_id"])
+        why = "Why did the supervisor request human review?"
+        review = self.client.post("/api/assistant", json=dict(focus, message=why)).json()
+        self.assertIn("requested human review", review["answer"])
+        self.assertIn("CHG004033", review["answer"])
+        self.assertEqual(review["sources"][0]["run_id"], prior["run_id"])
+        compared = self.client.post("/api/assistant", json=dict(focus, message="Compare the last two assessments.")).json()
+        self.assertIn("no longer requested human review", compared["answer"])
+        self.assertEqual([s["run_id"] for s in compared["sources"]], [prior["run_id"], latest["run_id"]])
+        focus["focus_run_id"] = latest["run_id"]
+        review = self.client.post("/api/assistant", json=dict(focus, message=why)).json()
+        self.assertIn("without requesting human review", review["answer"])
+
+    def test_independent_clusters_can_progress_while_same_cluster_reuses_work(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from app.storage import operations
+
+        other = history.list_records(source_id="ALR-409445")[0]["record_id"]
+        both_running = Barrier(2, timeout=8)
+        generate = reasoning._generate
+
+        def observe(groups):
+            both_running.wait()
+            cases = operations.snapshot()["cases"]
+            self.assertEqual({c["cluster_id"] for c in cases}, {"aks-dev01", "ocp-prod01"})
+            self.assertTrue(all(c["stage"] == "investigating" for c in cases))
+            both_running.wait()
+            return generate(groups)
+
+        with patch.object(reasoning, "_generate", side_effect=observe) as analyze, ThreadPoolExecutor(3) as pool:
+            jobs = [pool.submit(run_triage, trigger="background", target=target)
+                    for target in (self.alert, other, self.alert)]
+            results = [job.result()["findings"] for job in jobs]
+        self.assertEqual(analyze.call_count, 2)
+        self.assertEqual(sorted(map(len, results)), [0, 1, 1])
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 1)
+        self.assertEqual(len(operations.snapshot()["cases"]), 2)
 
     def test_failed_import_and_withdrawn_records(self):
         revision = data.triage_revision()
@@ -199,7 +312,7 @@ class PostgresTests(SampleDataTest):
         self.assertFalse(history.record_history(self.alert)["runs"])
 
     def test_scoped_knowledge_chat_and_explicit_investigation(self):
-        self.assertEqual(rag.index(), {"documents": 6, "passages": 10, "embeddings": 0})
+        self.assertEqual(rag.index(), {"documents": 7, "passages": 13, "embeddings": 0})
         question = "Why is ImagePullBackOff happening on aks-dev01?"
         first = self.ask(question, "all")
         self.assertEqual(first["retrieval"], "bm25")
@@ -437,8 +550,8 @@ class PostgresTests(SampleDataTest):
 
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch.object(
                 providers.Provider, "embed", side_effect=fixture_vectors) as embed:
-            self.assertEqual(rag.index()["embeddings"], 10)
-            self.assertEqual(rag.index()["embeddings"], 10)
+            self.assertEqual(rag.index()["embeddings"], 13)
+            self.assertEqual(rag.index()["embeddings"], 13)
             self.assertEqual(embed.call_count, 1)
             passages, mode = rag.search("unauthorized", "aks", "dev", categories=["access"])
             self.assertEqual(mode, "hybrid")
@@ -450,13 +563,13 @@ class PostgresTests(SampleDataTest):
                 self.assertEqual(result["retrieval"], "hybrid")
             with patch.dict(os.environ, {"LLM_PROVIDER": "openrouter", "OPENROUTER_API_KEY": "router-test"}):
                 embed.reset_mock()
-                self.assertEqual(rag.index()["embeddings"], 10)
+                self.assertEqual(rag.index()["embeddings"], 13)
                 embed.assert_not_called()
                 with patch.dict(os.environ, {"EMBEDDING_MODEL": "another/model"}):
                     self.assertEqual(rag.search("registry", "aks", "dev")[1], "bm25")
                     embed.assert_not_called()
-                    self.assertEqual(rag.index()["embeddings"], 10)
-                    self.assertEqual(len(embed.call_args.args[0]), 10)
+                    self.assertEqual(rag.index()["embeddings"], 13)
+                    self.assertEqual(len(embed.call_args.args[0]), 13)
                     self.assertEqual(rag.search("registry", "aks", "dev")[1], "hybrid")
                 rag.index()
             embed.side_effect = TimeoutError()
@@ -525,6 +638,35 @@ class PostgresTests(SampleDataTest):
                     self.assertEqual(call.kwargs["base_url"], "https://openrouter.ai/api/v1")
                     self.assertEqual(call.kwargs["api_key"], "router-test")
 
+    def test_operations_tracks_real_work_and_counts_investigations_once(self):
+        from app.storage import operations
+        generate = reasoning._generate
+
+        def observe(groups):
+            case, = operations.snapshot()["cases"]
+            self.assertEqual(case["stage"], "investigating")
+            self.assertEqual(case["alerts"], 4)
+            return generate(groups)
+
+        with patch.object(reasoning, "_generate", side_effect=observe):
+            for _ in range(2):
+                run = run_triage("dev", trigger="on_demand", target=self.alert)["findings"][0]
+        result = self.client.get("/api/operations").json()
+        self.assertFalse(result["live"])
+        case, = result["cases"]
+        self.assertEqual((case["stage"], case["run_id"]), ("triaged", run["run_id"]))
+        self.assertTrue(case["recent"])
+        with patch.object(reasoning, "_generate", side_effect=RuntimeError("test failure")):
+            with self.assertRaises(RuntimeError):
+                run_triage("dev", trigger="on_demand", target=self.alert)
+        self.assertEqual(operations.snapshot()["cases"][0]["stage"], "triaged")
+        path = self.directory / "alerts.csv"
+        frame = pd.read_csv(path, keep_default_na=False)
+        frame[frame.alert_id != "ALR-364742"].to_csv(path, index=False)
+        ingest.import_sample()
+        self.assertEqual(operations.snapshot()["cases"], [])
+        self.assertEqual(len(history.record_history(self.alert)["runs"]), 2)
+
     def test_monitor_reports_no_change_failures_and_late_completions(self):
         from app.storage import activity
         from app.workers import monitor
@@ -582,6 +724,37 @@ class PostgresTests(SampleDataTest):
         self.assertEqual(result["sources"][0]["run_id"], finding["run_id"])
         payload["focus_run_id"] = 999999
         self.assertIn("does not match", self.client.post("/api/assistant", json=payload).json()["answer"])
+        payload.update(focus_run_id=finding["run_id"], message="Run fresh triage")
+        fresh = self.client.post("/api/assistant", json=payload).json()["sources"][0]
+        self.assertTrue(fresh["triggered_now"])
+        self.assertGreater(fresh["run_id"], finding["run_id"])
+        self.assertEqual(len(history.record_history(self.alert, "dev")["runs"]), 0)
+
+    def test_investigation_chat_targets_only_the_selected_assessment(self):
+        case = run_triage("dev", trigger="on_demand", target=self.alert)["findings"][0]
+        focus = dict(cluster_id="aks-dev01", env="all", focus_id="ALR-364742", focus_run_id=case["run_id"])
+
+        def ask(message, **overrides):
+            response = self.client.post("/api/assistant", json={**focus, "message": message, **overrides})
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        compare = "What changed since the previous assessment?"
+        self.assertIn("no earlier assessment", ask(compare)["answer"])
+        self.assertFalse(ask(compare, focus_id="ALR-842411")["sources"])
+        self.assertFalse(ask("Run fresh triage", focus_run_id=999999)["sources"])
+        self.assertFalse(ask("Run fresh triage", focus_id="ALR-842411")["sources"])
+        self.assertFalse(ask("Run fresh triage for all alerts")["sources"])
+        reply = ask("Run fresh triage.", history=[dict(role="user", content="Tell me about ALR-842411")])
+        new = next(s for s in reply["sources"] if s.get("triggered_now"))
+        self.assertGreater(new["run_id"], case["run_id"])
+        self.assertIn("newer assessment", ask("Run fresh triage")["answer"])
+        self.assertIn("no earlier assessment", ask(compare)["answer"])
+        diff = ask(compare, focus_run_id=new["run_id"])
+        self.assertEqual(diff["trace"]["route"], "assessment_comparison")
+        self.assertEqual([s["run_id"] for s in diff["sources"]], [case["run_id"], new["run_id"]])
+        self.assertIn("No change", diff["answer"])
+        self.assertEqual(len(history.record_history(self.alert, "dev")["runs"]), 2)
 
     def test_cited_guidance_uses_selected_run_until_fresh_triage_is_requested(self):
         rag.index(keywords_only=True)
@@ -614,3 +787,19 @@ class PostgresTests(SampleDataTest):
         with db.connect() as conn:
             conn.execute("UPDATE knowledge_chunks SET component = 'obsolete'")
         self.assertFalse(any(p["indexed"] for p in self.client.get("/api/knowledge").json()["passages"]))
+
+    def test_local_sample_review_delegates_to_scoped_supervisor(self):
+        finding, = run_triage("dev", target=self.alert, trigger="on_demand")["findings"]
+        origin = "http://127.0.0.1:8000"
+        local = self.enterContext(TestClient(main.app, base_url=origin, client=("127.0.0.1", 4000)))
+        headers = {"Origin": origin, "X-OpsPilot-Review": "local"}
+        url = "/api/investigations/" + finding["run_uid"]
+        self.assertNotIn("manual", local.get(url).json()["review_options"])
+        data = dict(action="recheck", choice="timeline", previous=0)
+        response = local.post(url + "/review", headers=headers, json=data)
+        self.assertEqual(response.status_code, 200, response.text)
+        latest = local.get("/api/investigations/" + response.json()["run_uid"]).json()
+        self.assertEqual(latest["investigation_uid"], finding["investigation_uid"])
+        step = latest["finding"]["supervision"]["checks"][0]
+        self.assertEqual((step["check"], step["selected_by"]), ("timeline", "Local operator"))
+        self.assertEqual(local.post(url + "/review", headers=headers, json=data).status_code, 409)

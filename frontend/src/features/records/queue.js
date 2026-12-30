@@ -21,7 +21,7 @@ export function queueRows(rows, filters, grouped) {
     if (env && r.environment !== env || cluster && r.cluster_id !== cluster) return false
     if (coverage && (r.status !== 'firing' || grouped.has(r.alert_id) !== (coverage === 'grouped'))) return false
     const text = [recordId(r), r.alertname, r.summary, r.cluster_id, r.namespace, r.component,
-      r.short_description, r.assignment_group, r.record_id].join(' ').toLowerCase()
+      r.short_description, r.assignment_group, r.record_id, r.record_uid && 'REC-' + r.record_uid].join(' ').toLowerCase()
     return tokens.every(token => text.includes(token))
   })
   const value = r => ({

@@ -7,6 +7,7 @@ from dotenv import dotenv_values
 
 from app.core.config import ROOT
 from app.observability.usage import model_call
+from app.storage import database as db
 from . import embeddings
 
 ENDPOINTS = {
@@ -33,17 +34,17 @@ class Provider:
             return "openai/" + self.embedding_model
         return self.embedding_model
 
-    def chat(self):
+    def chat(self, *, timeout=22):
         if self.name == "anthropic":
             from langchain_anthropic import ChatAnthropic
             return ChatAnthropic(api_key=self.key, model=self.model, temperature=0,
-                                 max_tokens=4000, timeout=22, max_retries=0)
+                                 max_tokens=4000, timeout=timeout, max_retries=0)
         from langchain_openai import ChatOpenAI
         options = {}
         if self.name == "openrouter":
             options = {"use_responses_api": False, "extra_body": {"provider": {"require_parameters": True}}}
         return ChatOpenAI(api_key=self.key, base_url=ENDPOINTS[self.name][1], model=self.model,
-                          timeout=22, max_retries=0, **options)
+                          timeout=timeout, max_retries=0, **options)
 
     def generate(self, schema, prompt, *, purpose="answer"):
         with model_call(self.name, self.model, purpose) as usage:
@@ -59,10 +60,14 @@ class Provider:
         return embeddings.embed(self, texts, ENDPOINTS[self.name][1])
 
 
-def current() -> Provider | None:
+def current(*, planner=False) -> Provider | None:
+    override = os.environ.get("OPSPILOT_TRIAGE_PLANNER") if planner else None
+    # The sample dashboard's .env must not silently forward live lab observations.
+    if db.lab_enabled() and not (override or os.environ.get("LLM_PROVIDER")):
+        return None
     # Re-read the ignored file so a local key can be added while the app is running.
     env = {**dotenv_values(ROOT / ".env", interpolate=False), **os.environ}
-    selected = (env.get("LLM_PROVIDER") or "").strip().lower()
+    selected = (override or env.get("LLM_PROVIDER") or "").strip().lower()
     if not selected:
         if env.get("OPENAI_API_KEY"):
             selected = "openai"

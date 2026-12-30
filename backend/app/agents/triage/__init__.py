@@ -1,4 +1,4 @@
-"""Read-only triage shared by the dashboard, assistant and monitor."""
-from .graph import run_triage
+"""Compatibility entry point for callers using the original triage API."""
+from app.agents.k8s_triage_agent import run_triage
 
 __all__ = ["run_triage"]

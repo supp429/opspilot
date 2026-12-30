@@ -7,7 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import assistant, dashboard, records, triage, workspace
+from app.api import assistant, dashboard, fleet, records, remediation, triage, workspace
+from app.storage import database as db
 from app.core.config import DIST
 from app.core.exceptions import SnapshotChanged, StoreUnavailable
 from app.rag.vectors import close_pool
@@ -22,7 +23,20 @@ async def lifespan(app):
 
 
 app = FastAPI(title="OpsPilot", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+if not db.lab_enabled() and not db.mixed_fleet():
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+else:
+    @app.middleware("http")
+    async def protect_lab(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        if request.url.path.startswith(("/api/", "/live/")):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+app.include_router(fleet.router)
+app.include_router(remediation.router)
 app.include_router(dashboard.router)
 app.include_router(records.router)
 app.include_router(triage.router)
@@ -44,7 +58,7 @@ async def changed_snapshot(request, error):
 
 
 def spa(path: str):
-    if path == "api" or path.startswith("api/"):
+    if path == "api" or path.startswith(("api/", "live/")):
         raise HTTPException(status_code=404, detail="Not found")
     root = DIST.resolve()
     try:

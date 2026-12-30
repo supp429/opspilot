@@ -54,7 +54,7 @@ class HybridRetriever(BaseRetriever):
                      mode="unavailable")
         if not db.enabled():
             return []
-        with db.connect() as conn:
+        with db.knowledge_connect() as conn:
             # The keyword and vector connections must see the same published corpus.
             conn.execute("SELECT pg_advisory_xact_lock_shared(%s)", (INDEX_LOCK,))
             table = conn.execute("""
@@ -105,11 +105,11 @@ def image_passages(question, symptoms, cluster, env, *, kind=None, trace=None, p
     access = re.search(r"unauthorized|denied|(?:image\s*)?pull\s*secrets?|credential|permission", evidence, re.I)
     manifest = re.search(r"manifest (?:unknown|not found)|(?:image|tag|digest) not found|missing tag", evidence, re.I)
     # Only a single clear signal can exclude another cause. "Not found" alone is ambiguous.
-    categories = ["access", "manifest"]
+    dns = re.search(r"no such host|DNS (?:lookup|resolution) fail", evidence, re.I)
+    categories = [name for name, match in (("access", access), ("manifest", manifest), ("dns", dns)) if match]
     preference = None
-    if bool(access) != bool(manifest):
-        categories = ["access"] if access else ["manifest"]
-    elif not access:
+    if not categories:
+        categories = ["access", "manifest"]
         if re.search(r"authenticat|identity|forbidden|secret", evidence, re.I):
             preference = "access"
         elif re.search(r"\b(tag|digest|manifest|release)\b", evidence, re.I):

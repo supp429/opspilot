@@ -1,9 +1,9 @@
 """Scope questions and follow-ups to operational records and investigations."""
 import re
 
-from app.agents.triage import run_triage
-from app.storage import activity, database as db, history
-from . import guidance
+from app.agents.supervisor import run_triage
+from app.storage import database as db, history
+from . import assessments, guidance
 from .schemas import State
 
 TOPICS = {
@@ -16,7 +16,7 @@ TOPICS = {
 }
 COLLECTIONS = {"cluster": "clusters", "incident": "incidents", "alert": "alerts", "change": "changes", "cve": "vulnerabilities"}
 ID_KEYS = {"cluster": "cluster_id", "incident": "incident_number", "alert": "alert_id", "change": "change_id", "triage": "id", "cve": "advisory_id"}
-CLUSTER_NAME = re.compile(r"\b(?:aks|eks|gke|ocp)-(?:dev|test|prod)\d+\b")
+CLUSTER_NAME = re.compile(r"\b(?:aks|eks|gke|ocp|kind)-(?:dev|test|prod)\d+\b")
 
 
 def detect_topic(message):
@@ -41,12 +41,12 @@ def _history_reply(env, cluster, ids):
               "kind": kind, "cluster_id": record["cluster_id"]}
     lines = [f"{label} on {record['cluster_id']} appears in {len(runs)} saved triage runs."]
     for run in runs[:5]:
-        lines.append(f"Run {run['run_id']} · {run['recorded_at'].isoformat(timespec='seconds')} · "
+        lines.append(f"{run['finding']['title']} · {run['recorded_at'].isoformat(timespec='seconds')} · "
                      f"{run['triggered_by']} · {run['role']} · version {run['version']}\n"
                      f"{run['finding']['likely_cause']}")
     return {**result, "cluster_id": record["cluster_id"], "answer": "\n\n".join(lines), "sources": [source],
             "report": {"kind": "history", "label": label, "count": len(runs), "runs": [
-                {"id": r["run_id"], "at": r["recorded_at"].isoformat(timespec="seconds"),
+                {"id": r["run_id"], "title": r["finding"]["title"], "at": r["recorded_at"].isoformat(timespec="seconds"),
                  "trigger": r["triggered_by"], "role": r["role"], "version": r["version"],
                  "assessment": r["finding"]["likely_cause"]} for r in runs[:5]]},
             "trace": {"route": "history", "records": [source], "runs": [r["run_id"] for r in runs[:5]]}}
@@ -139,6 +139,18 @@ def select_context(state: State) -> dict:
         return _compare_clusters(request, snapshot, env, cluster)
 
     record_ids = re.findall(r"\b(?:ALR-\d+|INC\d+|CHG\d+|CVE-\d{4}-\d+)\b", request.message.upper())
+    fresh = guidance.FRESH.search(question)
+    if db.enabled():
+        intent = assessments.intent(question)
+        if intent:
+            return assessments.answer(assessments.selected(request, env, cluster), intent, env, cluster)
+        if fresh and request.focus_run_id and (not record_ids or record_ids == [request.focus_id]):
+            selected = assessments.selected(request, env, cluster)
+            qualifier = "" if record_ids else question[fresh.end():]
+            blocker = assessments.fresh_blocker(selected, request.focus_id, qualifier)
+            if blocker:
+                return {"stop": True, "env": env, "cluster_id": cluster, "sources": [], "answer": blocker}
+            record_ids = [request.focus_id]
     # Short follow-ups may refer to a pinned record. Recheck its identity against
     # today's scoped snapshot. Never use a saved answer as operational evidence.
     focus_topic = None
@@ -159,16 +171,14 @@ def select_context(state: State) -> dict:
             focus_topic = None
     if db.enabled() and "history" in question and (record_ids or "triage" in question):
         return _history_reply(env, cluster, record_ids)
-    fresh = bool(guidance.FRESH.search(question))
     if db.enabled():
         # Both cited guidance and general triage must use the chosen run, even
         # when a later dashboard scan has produced a different recommendation.
         if (request.focus_run_id and cluster and cluster == request.cluster_id and not fresh
                 and record_ids == [request.focus_id] and request.focus_id.startswith("ALR-")
                 and (detect_topic(question) == "triage" or guidance.FOLLOWUP.search(question))):
-            saved = activity.investigation(request.focus_run_id, env)
-            if (not saved or saved["finding"]["cluster_id"] != cluster
-                    or request.focus_id not in saved["finding"]["alert_ids"]):
+            saved = assessments.selected(request, env, cluster)
+            if not saved:
                 return {"stop": True, "answer": "The selected run does not match this record and cluster.",
                         "sources": [], "cluster_id": cluster, "env": env}
             if saved["status"] != "Recommendation ready":
@@ -179,7 +189,7 @@ def select_context(state: State) -> dict:
         investigation = guidance.select(request, snapshot, env, cluster, record_ids)
         if investigation is not None:
             return investigation
-    topic = detect_topic(question)
+    topic = "triage" if fresh else detect_topic(question)
     if focus_topic == "alert" and request.focus_run_id and topic is None and guidance.FOLLOWUP.search(question):
         topic = "triage"
     if focus_topic and not (focus_topic == "alert" and topic == "triage"):
@@ -224,6 +234,6 @@ def select_context(state: State) -> dict:
         rows = [r for r in rows if r["severity"] == severity[1]]
     sources = [{"id": f"{topic}:{r[ID_KEYS[topic]]}:{r['cluster_id']}", "kind": topic,
                 "label": r[ID_KEYS[topic]], "cluster_id": r["cluster_id"],
-                **({"run_id": r["run_id"], "triggered_now": fresh} if topic == "triage" and r.get("run_id") else {}),
+                **({"run_id": r["run_id"], "triggered_now": bool(fresh)} if topic == "triage" and r.get("run_id") else {}),
                 **({"url": r["source_url"]} if topic == "cve" else {})} for r in rows[:12]]
     return {"env": env, "topic": topic, "cluster_id": cluster, "records": rows, "sources": sources, "stop": False}

@@ -3,7 +3,7 @@ import logging
 import re
 
 from app import rag
-from app.agents.triage import run_triage
+from app.agents.supervisor import run_triage
 from app.llm import providers
 from . import investigation
 from .prompts import guidance_prompt
@@ -11,7 +11,8 @@ from .schemas import CaseComparison, CitedAnswer
 
 IMAGE = re.compile(r"image\s*pull\s*back\s*off|errimagepull|image pull|pull(?:ing)? images|registry (?:access|credentials?)", re.I)
 FOLLOWUP = re.compile(r"\b(why|cause|causing|before|similar|again|earlier|fix|resolve|resolution|recover|recovery|next|runbook|verify|confirm|triage|this failure|this issue)\b", re.I)
-FRESH = re.compile(r"^(?:please )?(?:run (?:a )?(?:fresh )?triage|retriage|re-run triage|investigate (?:this|it) again)\b", re.I)
+FRESH = re.compile(r"^(?:(?:can|could) you )?(?:please )?"
+                   r"(?:run (?:a )?(?:fresh )?triage|retriage|re-run triage|investigate (?:this|it) again)\b", re.I)
 ALERT = re.compile(r"\bALR-\d+\b", re.I)
 ELSEWHERE = re.compile(
     r"\b(?:(?:other|another)\s+(?:(?:prod(?:uction)?|test|dev(?:elopment)?)\s+)?clusters?"
@@ -109,10 +110,13 @@ def _operational(state):
             details = {k: row[k] for k in ("change_id", "short_description", "planned_start", "planned_end", "state")} if row else change
             evidence.append({"kind": "change", "label": change["change_id"], "change": details})
         if finding.get("run_id"):
-            evidence.append({"kind": "triage", "label": f"Run {finding['run_id']}", "run_id": finding["run_id"],
+            evidence.append({"kind": "triage", "label": "Triage assessment", "run_id": finding["run_id"],
                              "triggered_now": state["fresh"], "confidence": finding["confidence"],
+                             "investigation_steps": finding.get("investigation_steps", []),
+                             "supervisor_summary": finding.get("supervision", {}).get("summary"),
+                             "needs_review": bool(finding.get("needs_review")),
                              "finding": {k: finding[k] for k in ("likely_cause", "impact", "steps")}})
-    return [dict(e, cluster_id=cluster, id=f"{e['kind']}:{e['label']}:{cluster}") for e in evidence]
+    return [dict(e, cluster_id=cluster, id=f"{e['kind']}:{e.get('run_id', e['label'])}:{cluster}") for e in evidence]
 
 
 def _gpt(question, references, provider, mode):
@@ -133,6 +137,10 @@ def answer(state):
     symptoms = " ".join(dict.fromkeys(a["summary"] for a in state["records"]))
     past = re.search(r"before|similar|past|previous|earlier|historical", question, re.I)
     query = question
+    finding = state.get("finding") or {}
+    for signal in finding.get("diagnostic_signals", []):
+        if signal not in symptoms:
+            symptoms += " " + signal
     if past:
         query += " resolved incident resolution"
     verify = re.search(r"\b(?:verify|verification|confirm (?:recovery|the fix))\b", question, re.I)

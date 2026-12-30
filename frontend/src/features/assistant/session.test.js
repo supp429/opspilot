@@ -123,6 +123,29 @@ test('resuming a pinned chat cancels an older request and sends only ten plain m
   assert.equal(session.state.context, null)
 })
 
+test('only a fresh response advances investigation context, never a saved comparison or resumed chat', async () => {
+  const { session, calls, reply } = harness()
+  const cluster = 'aks-dev01'
+  const source = { kind: 'triage', cluster_id: cluster, run_id: 8, triggered_now: true }
+  session.reset('all', cluster, { id: 'ALR-1', cluster, runId: 7 })
+  const first = session.send('Run fresh triage')
+  assert.equal(calls[0].payload.focus_run_id, 7)
+  calls[0].resolve(reply({ cluster_id: cluster, sources: [source] }))
+  await first
+  assert.deepEqual(session.state.freshAssessment, { cluster, from: 7, to: 8 })
+  const saved = session.state
+  const next = session.send('Compare the last two assessments')
+  assert.equal(calls[1].payload.focus_run_id, 8)
+  calls[1].resolve(reply({ cluster_id: cluster, sources: [{ ...source, run_id: 7, triggered_now: false }] }))
+  await next
+  assert.equal(session.state.context.runId, 8)
+  assert.equal(session.state.freshAssessment, null)
+  session.reset('all')
+  session.resume(saved)
+  assert.equal(session.state.context.runId, 8)
+  assert.equal(session.state.freshAssessment, null)
+})
+
 test('browser history keeps reports and citations without saving traces or provider fields', async () => {
   const { recentChats } = await import('./history.js')
   const messages = Array.from({ length: 44 }, (_, i) => ({
@@ -141,4 +164,23 @@ test('browser history keeps reports and citations without saving traces or provi
   assert.equal(chats[0].messages[0].cluster_id, 'aks-dev01')
   assert.ok(chats[0].messages[0].numbered && chats[0].messages[0].hasSummary)
   assert.doesNotMatch(JSON.stringify(chats), /sensitive|trace|provider/)
+})
+
+test('switching between live and sample targets drops earlier messages and matching numeric run IDs', async () => {
+  const { session, calls, reply } = harness()
+  session.reset('all', 'aks-dev01', { runId: 6, id: 'ALR-99' })
+  let pending = session.send('Explain this')
+  calls[0].resolve(reply({ env:'all', cluster_id:'aks-dev01' }))
+  await pending
+  pending = session.send('Check kind-dev01')
+  assert.equal(calls[1].payload.cluster_id, 'kind-dev01')
+  assert.deepEqual(calls[1].payload.history, [])
+  assert.equal(calls[1].payload.focus_run_id, undefined)
+  calls[1].resolve(reply({ env: 'all', cluster_id: 'kind-dev01' }))
+  await pending
+  pending = session.send('Check aks-dev01')
+  assert.deepEqual(calls[2].payload.history, [])
+  assert.equal(calls[2].payload.cluster_id, null)
+  calls[2].resolve(reply({ env: 'all', cluster_id: 'aks-dev01' }))
+  await pending
 })

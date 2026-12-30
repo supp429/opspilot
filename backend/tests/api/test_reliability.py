@@ -78,7 +78,7 @@ class TriageCacheTests(SampleDataTest):
             with self.assertRaises(HTTPException) as error:
                 triage_api.triage("all")
         self.assertEqual(error.exception.status_code, 409)
-        self.assertNotIn("all", triage_api._triage_cache)
+        self.assertNotIn((False, "all"), triage_api._triage_cache)
         self.assertTrue(triage_api.triage("all")["findings"])
 
     def test_concurrent_requests_share_one_run_for_the_same_environment(self):
@@ -106,6 +106,18 @@ class ApiTests(SampleDataTest):
     def setUp(self):
         super().setUp()
         self.client = self.enterContext(TestClient(main.app))
+
+    def test_sample_fleet_keeps_quiet_clusters_and_the_five_scenarios(self):
+        rows = self.client.get("/api/alerts").json()
+        affected = {r["cluster_id"] for r in rows}
+        self.assertEqual(affected, {"aks-dev01", "aks-prod01", "eks-prod01", "ocp-prod01", "gke-test01"})
+        self.assertEqual(sum(r["status"] == "firing" for r in rows), 26)
+        self.assertEqual(sum(r["status"] == "acknowledged" for r in rows), 3)
+        fleet = self.client.get("/api/overview").json()
+        healthy = [c for c in fleet["clusters"] if c["status"] == "healthy"]
+        self.assertEqual({c["environment"] for c in healthy}, set(ENVS))
+        self.assertTrue(all(c["cluster_id"] not in affected and not c["pods_failing"] for c in healthy))
+        self.assertEqual(len(self.client.get("/api/triage").json()["findings"]), 5)
 
     def test_dashboard_endpoints_and_alert_counts_for_every_environment(self):
         for env in ("all", *ENVS):

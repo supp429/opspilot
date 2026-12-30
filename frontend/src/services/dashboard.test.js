@@ -120,3 +120,25 @@ test('a new load hides the previous successful result while refreshing', async (
   await refresh
   assert.equal(states.at(-1).data.alerts, 'updated:alerts')
 })
+
+test('mixed fleet keeps independent clocks, sample rows, live records and ranked findings', async () => {
+  const { combineFleet } = await import('./fleet.js')
+  const sample = {
+    overview: { as_of: 'sample', kpis: { clusters: 1, firing_alerts: 4, critical_alerts: 2 }, clusters: [{ cluster_id: 'aks-dev01' }] },
+    alerts: [{ record_id: 1, cluster_id: 'aks-dev01' }], triage: { alerts_considered: 4, findings: [{ run_id: 6, score: 3 }] },
+  }
+  const live = {
+    overview: { as_of: 'live', lab: { stale: false }, clusters: [{ cluster_id: 'kind-dev01', status: 'unknown', firing_alerts: 1, critical_alerts: 0 }] },
+    alerts: [{ record_id: 1, cluster_id: 'kind-dev01' }], triage: { alerts_considered: 1, findings: [{ run_id: 6, score: 4 }] },
+  }
+  const data = combineFleet(sample, live)
+  assert.equal(data.overview.kpis.clusters, 2)
+  assert.equal(data.overview.kpis.unknown, 1)
+  assert.equal(data.overview.kpis.firing_alerts, 5)
+  assert.equal(data.overview.as_of, 'sample')
+  assert.equal(data.alerts[0].live_as_of, 'live')
+  assert.equal(data.triage.findings[0].live_as_of, 'live')
+  assert.equal(data.triage.findings.length, 2)
+  assert.equal(sample.overview.kpis.clusters, 1)
+  assert.equal(combineFleet(sample, { error: 'offline' }).overview, sample.overview)
+})

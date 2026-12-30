@@ -36,17 +36,21 @@ function Advisory({ matches, onAsk }) {
   </details>
 }
 
-export function Vulnerabilities({ rows, onAsk }) {
+export function Vulnerabilities({ rows, filters = {}, onNav, onAsk }) {
   const advisories = new Map()
   for (const row of rows) {
+    if (filters.env && filters.env !== 'all' && row.environment !== filters.env) continue
+    if (filters.pending && row.triage_status !== 'Needs triage') continue
     if (!advisories.has(row.advisory_id)) advisories.set(row.advisory_id, [])
     advisories.get(row.advisory_id).push(row)
   }
-  return <Card className="overview-cves" title={<><ShieldAlert />CVEs to review <span className="section-count">{advisories.size}</span></>}
+  return <Card className="overview-cves col-12" title={<><ShieldAlert />CVEs to review <span className="section-count">{advisories.size}</span></>}
     action={<a className="card-action" href="https://kubernetes.io/docs/reference/issues-security/official-cve-feed/" target="_blank" rel="noopener noreferrer">Official feed <ExternalLink /></a>}>
     <p className="cve-notice">Cluster matches and triage statuses are simulated. Exposure is unverified.</p>
+    {filters.pending && <button className="text-action" onClick={() => onNav('vulnerabilities')}>
+      Needs triage · {filters.env === 'all' ? 'All environments' : filters.env} · Clear filters</button>}
     {Array.from(advisories, ([id, matches]) => <Advisory key={id} matches={matches} onAsk={onAsk} />)}
-    {!rows.length && <p className="empty-note">No simulated cluster matches.</p>}
+    {!advisories.size && <p className="empty-note">No simulated cluster matches.</p>}
     {!!rows.length && <p className="card-footnote">Feed snapshot · <time dateTime={rows[0].feed_updated_at}>{rows[0].feed_updated_at}</time></p>}
   </Card>
 }

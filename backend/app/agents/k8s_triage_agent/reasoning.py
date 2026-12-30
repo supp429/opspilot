@@ -3,11 +3,12 @@ import logging
 
 from app import rag
 from app.llm import providers
-from app.storage import database as db, history
-from .correlation import attach_context, score, severity
+from app.storage import database as db
+from .correlation import score, severity
+from .investigation import AGENT, investigate
 from .playbooks import GENERIC, PLAYBOOKS
 from .prompts import triage_prompt
-from .schemas import Findings, State
+from .schemas import Findings
 
 LOG = logging.getLogger(__name__)
 
@@ -22,7 +23,13 @@ def _rules_reason(g: dict) -> dict:
     impact = f"{len(g['alerts'])} active alerts across {len(namespaces)} namespaces on {g['cluster_id']}."
     if g["related_incidents"]:
         impact += " Linked incident: " + ", ".join(i["incident_number"] for i in g["related_incidents"]) + "."
-    cause = pb["cause"]
+    title, cause = pb["title"], pb["cause"]
+    if "ImagePullBackOff" in names and len(namespaces) == 1:
+        title = f"Image pull failure in {namespaces[0]}"
+        cause = ("Kubernetes could not pull the container image. Check the image name, registry "
+                 "connectivity and pull permissions. The waiting state alone cannot identify the cause.")
+        if len(g["alerts"]) == 1:
+            impact = g["alerts"][0]["summary"]
     if "ImagePullBackOff" in names and any("unauthorized" in a["summary"].lower() for a in g["alerts"]):
         cause = ("The registry rejected an image pull. Verify the pull identity and repository "
                  "permissions before attributing the failure to a credential rotation.")
@@ -30,7 +37,7 @@ def _rules_reason(g: dict) -> dict:
         c = g["related_changes"][0]
         cause += f" A recent change may be related: {c['change_id']} ({c['short_description']})."
     steps = [p["excerpt"] for p in g.get("knowledge", [])] or pb["steps"]
-    return {"title": pb["title"], "likely_cause": cause, "impact": impact, "steps": steps,
+    return {"title": title, "likely_cause": cause, "impact": impact, "steps": steps,
             "confidence": "medium" if pb is not GENERIC else "low"}
 
 
@@ -44,7 +51,7 @@ def _llm_reason(groups: list[dict], provider: providers.Provider) -> list[dict] 
         return None
 
 
-def _generate(groups):
+def _sample_analysis(groups):
     for group in groups:
         if db.enabled() and group["alerts"][0]["alertname"] == "ImagePullBackOff":
             symptoms = " ".join(dict.fromkeys(a["summary"] for a in group["alerts"]))
@@ -56,15 +63,22 @@ def _generate(groups):
                 group["retrieval"] = mode
     provider = providers.current() if groups else None
     llm_out = _llm_reason(groups, provider) if provider else None
-    llm_by_idx = {f["index"]: f for f in (llm_out or [])}
+    return provider, {f["index"]: f for f in (llm_out or [])}
+
+
+def _generate(groups):
+    lab = db.lab_enabled()
+    provider, llm_by_idx = (None, {}) if lab else _sample_analysis(groups)
     findings = []
     for i, g in enumerate(groups):
-        r = llm_by_idx.get(i) or _rules_reason(g)
+        r = investigate(g) if lab else llm_by_idx.get(i) or _rules_reason(g)
         findings.append({
+            "agent": AGENT,
             "id": f"F-{g['cluster_id']}-{g['alerts'][0]['alert_id']}",
             "engine": provider.engine if i in llm_by_idx else "rules",
             "model": provider.model if i in llm_by_idx else None,
-            "knowledge": g.get("knowledge", []), "retrieval": g.get("retrieval"),
+            "knowledge": r.get("knowledge", g.get("knowledge", [])),
+            "retrieval": r.get("retrieval", g.get("retrieval")),
             "cluster_id": g["cluster_id"], "environment": g["environment"],
             "severity": severity(g), "score": score(g),
             "title": r["title"], "likely_cause": r["likely_cause"], "impact": r["impact"],
@@ -75,16 +89,12 @@ def _generate(groups):
             "related_changes": [{"change_id": c["change_id"], "short_description": c["short_description"],
                                  "planned_start": c["planned_start"]} for c in g["related_changes"]],
             "first_fired": g["first_fired"],
+            **({k: r[k] for k in ("planner", "needs_review", "investigation_steps", "diagnostic_signals")}
+               if lab else {}),
         })
     return findings
 
 
-def reason(state: State) -> State:
-    groups = [attach_context(g, state) for g in state["groups"]]
-    if db.enabled():
-        findings = history.investigate(groups, state, _generate)
-    else:
-        findings = _generate(groups)
-    engines = {f["engine"] for f in findings}
-    engine = "mixed" if len(engines) > 1 else next(iter(engines), "rules")
-    return {"findings": findings, "engine": engine}
+def assess(groups: list[dict]) -> list[dict]:
+    """Analyze only assigned groups. The supervisor manages identity and persistence."""
+    return _generate(groups) if groups else []

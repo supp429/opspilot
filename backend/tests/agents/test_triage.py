@@ -1,8 +1,8 @@
 import json
 from unittest.mock import patch
 
-from app.agents.triage import run_triage
-from app.agents.triage.schemas import Finding, Findings
+from app.agents.k8s_triage_agent import run_triage
+from app.agents.k8s_triage_agent.schemas import Finding, Findings
 from app.llm import providers
 from tests.support import SampleDataTest
 
@@ -40,7 +40,7 @@ class TriageTests(SampleDataTest):
 
     def test_model_failure_keeps_read_only_playbook_findings(self):
         self.generate.side_effect = ValueError("Invalid model output")
-        with self.assertLogs("app.agents.triage.reasoning", level="WARNING"):
+        with self.assertLogs("app.agents.k8s_triage_agent.reasoning", level="WARNING"):
             result = run_triage("dev")
         self.assertEqual(result["engine"], "rules")
         image = next(f for f in result["findings"] if "ImagePullBackOff" in f["alert_names"])

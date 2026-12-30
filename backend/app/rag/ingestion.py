@@ -50,7 +50,7 @@ def index(directory=CORPUS, *, keywords_only=False):
     if not passages:
         raise ValueError("Refusing to replace the knowledge base with an empty corpus.")
     provider = None if keywords_only else providers.current()
-    with db.connect() as conn:
+    with db.knowledge_connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (INDEX_LOCK,))
         conn.execute((SQL_DIR / "rag.sql").read_text())
         _sync(conn, passages)

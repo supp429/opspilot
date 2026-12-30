@@ -128,6 +128,8 @@ def gen_clusters_nodes():
             "pods_running": n * random.randint(38, 62),
             "pods_failing": random.randint(0, 3) + {"registry": 19, "etcd_disk": 7, "node_pool": 12}.get(story, 0),
         })
+        if not story:
+            clusters[-1]["pods_failing"] = 0
         down = 0
         for i in range(1, n + 1):
             if is_ocp and i <= 3:
@@ -169,8 +171,17 @@ def gen_alerts():
     for cid, env, _plat, _ver, _region, _n, gpu in CLUSTERS:
         story = STORIES.get(cid)
         pool = [a for a in BACKGROUND if gpu or ALERT_CATALOG[a][1] != "gpu" for _ in range(ALERT_CATALOG[a][4])]
-        for _ in range({"dev": 4, "test": 5, "prod": 6}[env] + random.randint(0, 3)):
-            alerts.append(make_alert(cid, env, random.choice(pool), NOW - timedelta(minutes=random.randint(3, 600))))
+        # Draw the original candidate pool so existing story IDs, changes and times stay stable.
+        candidates = [make_alert(cid, env, random.choice(pool), NOW - timedelta(minutes=random.randint(3, 600)))
+                      for _ in range({"dev": 4, "test": 5, "prod": 6}[env] + random.randint(0, 3))]
+        # Keep unaffected clusters quiet. Retain a standalone warning for on-demand
+        # triage and one acknowledged example per affected cluster where available.
+        if not story:
+            continue
+        latest = sorted(candidates, key=lambda alert: alert["fired_at"], reverse=True)
+        alerts.extend([a for a in latest if a["status"] == "acknowledged"][:1])
+        if story == "registry":
+            alerts.extend([a for a in latest if a["status"] == "firing"][:1])
         if story == "etcd_disk":
             t0 = NOW - timedelta(minutes=95)
             for name, off, reps in [("EtcdHighCommitDurations", 0, 1), ("KubeAPIErrorBudgetBurn", 20, 2), ("ClusterOperatorDegraded", 35, 2),

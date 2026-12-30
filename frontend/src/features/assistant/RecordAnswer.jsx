@@ -11,7 +11,9 @@ const pageSize = 8
 
 function Summary({ report }) {
   const { kind, totals, rows } = report
-  const metrics = kind === 'cluster' ? [
+  const metrics = kind === 'cluster' && totals.nodes_not_ready === null ? [
+    ['Firing alerts', totals.firing_alerts], ['Node health', 'Out of scope'],
+  ] : kind === 'cluster' ? [
     ['Healthy', totals.healthy || 0], ['Unhealthy', rows.length - (totals.healthy || 0)],
     ['Firing alerts', totals.firing_alerts], ['Nodes not ready', totals.nodes_not_ready],
   ] : kind === 'alert' ? [['Firing', totals.firing || 0], ['Acknowledged', totals.acknowledged || 0]]
@@ -27,7 +29,7 @@ function Cell({ row, field }) {
     <details><summary>Symptoms</summary>{row.summary}</details>
   </>
   if (field === 'incident_number') return <><strong>{row.incident_number}</strong><small>{row.short_description}</small></>
-  if (field === 'nodes_not_ready') return <>{row.nodes_not_ready} / {row.node_count}</>
+  if (field === 'nodes_not_ready') return row.node_count == null ? 'Out of scope' : <>{row.nodes_not_ready} / {row.node_count}</>
   if (field === 'priority') return <>P{row.priority}</>
   const critical = ['critical', 'firing'].includes(row[field])
   return <span className={critical ? 'critical-text' : undefined}>{row[field]}</span>
@@ -84,7 +86,7 @@ function History({ report, cluster }) {
       {report.count > report.runs.length && ` · Latest ${report.runs.length} shown`}</div>
     <ol className="report-timeline answer-history">{report.runs.map(run => <li key={run.id}>
       <div>
-        <strong>Run {run.id}</strong> · <time dateTime={run.at}>{run.at.replace('T', ' ')}</time>
+        <strong>{run.title || 'Triage completed'}</strong> · <time dateTime={run.at}>{run.at.replace('T', ' ')}</time>
         <div className="report-scope">{run.trigger.replaceAll('_', ' ')} · {run.role} · version {run.version}</div>
         <p>{run.assessment}</p>
       </div>

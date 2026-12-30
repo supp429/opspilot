@@ -44,7 +44,7 @@ class RetrievalTests(unittest.TestCase):
 
     def test_reviewed_corpus_has_stable_section_provenance(self):
         passages = list(rag.chunks(rag.CORPUS))
-        self.assertEqual(len({r["document"] for r in passages}), 6)
+        self.assertEqual(len({r["document"] for r in passages}), 7)
         self.assertEqual(len({r["chunk_id"] for r in passages}), len(passages))
         self.assertEqual(passages, list(rag.chunks(rag.CORPUS)))
         for p in passages:

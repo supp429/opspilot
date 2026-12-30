@@ -5,6 +5,8 @@ File paths in this guide are relative to the repository root. Run `uv` commands 
 `backend/` unless the example includes `cd backend`.
 
 - [Database and CSV mode](#database-and-csv-mode)
+- [Kubernetes lab with live pod status and events](lab/README.md)
+- [Investigation supervisor](#investigation-supervisor)
 - [Assistant and knowledge search](#assistant-and-knowledge-search)
 - [Hosted models](#hosted-models)
 - [Maintaining the LangChain knowledge index](#maintaining-the-langchain-knowledge-index)
@@ -28,6 +30,61 @@ operational records and triage history.
 
 Use `uv add <name>` to add a Python dependency. Commit both `pyproject.toml` and `uv.lock`.
 
+## Investigation supervisor
+
+The dashboard, background worker, record actions and Assistant use
+`app.agents.supervisor.run_triage`. The supervisor correlates active records,
+prioritizes pending groups by operational score and assigns the Kubernetes
+triage specialist. Unchanged scans reuse earlier work. A fresh request appends
+an assessment to the same investigation. Acknowledging one member keeps the
+group intact. Dashboard coverage still counts firing alerts only.
+
+**Routine cases** use zero supervisor model calls. The specialist's existing
+model, embedding and lab planner settings are independent. The supervisor also
+tracks human review, approval, application and verification from the original
+evidence and change ledger. Only the executor's verified recovery closes a case.
+Source alerts clearing alone cannot verify service recovery.
+
+**[Human review](lab/README.md#handle-needs-review)** uses the local
+`POST /api/investigations/{run_uid}/review` endpoint (add `/live` for the combined
+fleet lab). The server validates action and choice against the latest assessment
+and checks the previous decision ID under the investigation lock. PostgreSQL
+stores decisions in `investigation_reviews` with the reviewed assessment.
+A requested check and its new assessment commit together. Dismissal and local
+assignment preserve source alerts. The executor checks manual recovery without
+issuing a patch. A Kubernetes change always needs its own one-use approval.
+
+**Additional checks** apply to conflicting pull errors, multi-namespace image
+pulls, multi-namespace groups with a P1 incident, and specialist handoffs.
+By default, PostgreSQL sample investigations use the configured OpenRouter or
+OpenAI provider for [Deep Agents](https://docs.langchain.com/oss/python/deepagents/customization)
+planning when available. Set `OPSPILOT_SUPERVISOR=rules` in the web and worker
+process environments to disable hosted coordination. CSV, missing credentials
+and the live lab use local coordination. The lab's existing specialist still
+has at most two optional planning decisions.
+
+- Each session can delegate two different checks and use up to three supervisor
+  model calls. A batch permits hosted planning for the first two eligible cases,
+  with a shared 20-second planning window and a six-second provider timeout.
+- Delegates compare symptoms, check incident and change timing, or inspect
+  coverage of runbooks already retrieved for that case. They access only the
+  assigned records and passages. The planner sees categories, counts and time
+  offsets. It cannot change scope, open files, run commands or approve a change.
+- Invalid choices, timeouts and provider errors retain finished checks and use
+  rules for remaining work. Conflicting pull errors require human review.
+- PostgreSQL stores the assignment, mode, selected checks, source references
+  and outcome with the immutable finding. Earlier runs retain their original
+  history. Independent sample clusters can progress concurrently. Overlapping
+  requests share cluster locks. A lost transaction rolls back and the next
+  scan can retry the investigation. External writes are never replayed.
+
+To inspect the decision, open **Investigations**, select **Registry access denied**
+on `aks-dev01` and choose **Open investigation**. Enter “Run fresh triage” in
+the top bar. Expand the supervisor entry in **Investigation history**.
+The same path runs when you ask the Assistant
+“Run fresh triage for ALR-364742”. A planned change window is a lead. You
+still need evidence of execution and a shared identity to establish causality.
+
 ## Assistant and knowledge search
 
 Start a conversation from **Ask OpsPilot** on Overview or choose **Ask** beside a cluster.
@@ -38,13 +95,17 @@ The browser keeps up to 25 recent conversations with 40 messages each, including
 structured reports and citations. Anyone with the same browser profile can read them.
 If local storage is unavailable, history lasts only until the page reloads.
 
-Use **Ask OpsPilot** in Alerts, Incidents or Investigations for a side panel.
+Use **Ask OpsPilot** on the Overview to open the Assistant. On other work pages,
+ask in the top bar to open a side panel. Press Ctrl+K or Cmd+K to focus the question field.
+When viewing a saved investigation, the question includes the selected run and alert.
 Expand it to continue in the full Assistant and use **Back** to return to the queue.
 Saved investigations link to related chats on the same browser. Short follow-ups can
 refer to the selected record. OpsPilot checks the record against the current scope.
 
-Open **Knowledge Base** to search reviewed runbooks and resolved incidents by
-keyword, document type, platform or environment. Scope filters include global passages.
+Open **Knowledge** to see reviewed document counts by category and check how many
+passages have been indexed and embedded. Select a count to browse the **Library**
+by keyword, document type, category, platform, environment or index status.
+Scope filters include global passages.
 Citations open the matching section. The original excerpt stays with the answer
 even when the reviewed document changes.
 
@@ -153,7 +214,7 @@ uv run python -m app.rag
 The command reports document, passage and embedding counts. Existing vectors
 can be reused across gateways for the same OpenAI model. Retrieval skips vectors
 from a different model. The server rereads the root file for new requests and
-shell settings take priority. Use **Run fresh triage** to review an existing
+shell settings take priority. Ask “Run fresh triage” to review an existing
 investigation with a new model. Saved findings retain their original model.
 
 Hosted generation and retrieval can send questions, sample passages and scoped
@@ -218,6 +279,10 @@ document from the reviewed folders removes its passages on the next successful r
 ## Sample data
 
 The sample generator creates one cluster per platform and environment by default.
+Seven of the twelve clusters have no active issues. Five seeded scenarios account
+for 26 firing and three acknowledged alerts. Health follows the current alerts,
+node status and operator status. Regenerating the sample preserves the seeded
+alert IDs for the default fleet.
 Names such as `aks-dev01`, `eks-test01`, `gke-prod01` and `ocp-prod01` follow
 `<platform>-<env><nn>`. This command replaces the sample files with three production
 clusters and two test clusters per platform, keeping one development cluster per platform.
@@ -255,22 +320,64 @@ versions, including when a row disappears from a subsequent snapshot. Reimportin
 the same rows keeps the same record IDs and adds no versions. Records marked
 absent remain available through history. An absent row does not prove resolution.
 
+PostgreSQL assigns a permanent UUID to every record, investigation and triage run.
+Numeric keys remain internal to the store and older links still work. The UI shows
+a short label. Its copy action returns the full UUID. Use the full value for API
+lookups. Keep the sample and live routes separate.
+
+For an existing installation, upgrade the stores from `backend/` without reimporting
+the sample data. Run the second command only if the lab has already been initialized.
+
+    uv run python -m app.storage.identifiers
+    OPSPILOT_K8S_LAB=1 uv run python -m app.storage.identifiers
+
+New imports and lab initialization include this step automatically.
+
 ## Triage history
 
-In **Alerts**, filter to Dev and search for **ImagePullBackOff** on `aks-dev01`.
-Select the alert name, then **History**. Expand a run to see the finding and the
-evidence versions. **Open saved run** opens that investigation. Use the run selector
-to compare previous findings. **Run investigation** in alert details requests fresh
-triage of the alert and its group. To do this in chat, try asking
-“Show triage history for ALR-364742” or “Run fresh triage for ALR-364742”.
-Incidents and CVE assessments also have a History view.
+**Investigations** opens on active cases. Use the status tabs, search and filters
+to narrow the queue. Select a row to preview its next check, affected alerts,
+supporting records and previous assessments. **Open investigation** shows the
+milestones and a chronological history. Expand an event to inspect the exact
+evidence, agent checks, analysis and sources or change decision. Expand an
+earlier entry and choose **View this assessment and its evidence** to ask about
+that finding. **Show latest assessment** returns to the most recent one.
+**Back** returns to the selected case and filters.
 
-An investigation groups runs for the same set of alert records on one cluster.
-Each run links the subjects and supporting context to immutable record versions.
-Verify any links to incidents or changes before attributing a cause. Unreviewed findings
-stay in operational history, separate from the reviewed RAG corpus.
-**Review required** means the recorded evidence has changed. **Verified** means a
-later snapshot explicitly resolved every subject alert. Check service health separately.
+Use the top bar to ask about the open investigation without typing an alert ID.
+
+- “Run fresh triage” checks the active alert and its group again from the latest
+  assessment. The investigation updates while the chat stays open.
+- “What changed since the previous assessment?” compares the selected assessment
+  with the one before it. “Compare the last two assessments” uses the newest pair.
+- “Why did the supervisor request human review?” checks the saved decision and
+  supporting evidence. Questions about history do not start another investigation.
+
+In **Alerts**, filter to Dev and search for **ImagePullBackOff** on `aks-dev01`.
+Select the alert name, then **History** to see source versions and the findings
+that reference them. **Run investigation** in alert details requests fresh
+triage of the alert and its group. In chat, try “Show triage history for
+ALR-364742” or “Run fresh triage for ALR-364742”. Incidents and CVE assessments
+also have a History view.
+
+A sample alert joining one matching active group on the same cluster keeps the
+investigation's identity. Earlier assessments retain the original evidence.
+A shared incident or change alone cannot merge cases. In the live lab, distinct
+pod and container occurrences stay separate. The investigation status tracks
+OpsPilot's progress independently of the source alert status. **Needs review**
+means evidence changed or the agent needs a decision. An alert can be resolved
+while service recovery remains unconfirmed. **Recovery verified** requires
+fresh rollout, readiness and HTTP evidence.
+
+In the [live Kubernetes lab](lab/README.md), `k8s-monitoring-agent` publishes alerts
+and `k8s-triage-agent` records the checks for each finding. Open a triage entry
+and expand **Analysis and sources** to see the engine and any GPT planner used.
+Unreviewed findings stay in operational history, separate from the RAG corpus.
+
+The [combined fleet](lab/README.md#use-the-combined-fleet) shows the live lab
+under Development on port 8000. The sample API keeps its own snapshot.
+Requests to `/live/api` use the lab schema and a separate triage cache.
+The exercise and repair each require their own one-time local confirmation.
 
 Run the independent monitor in a second terminal from `backend/`.
 
@@ -293,7 +400,27 @@ coverage counts only firing alerts. Select the count outside findings to inspect
 Dashboard responses are cached for up to 60 seconds per environment. A changed
 import invalidates the cache. OpsPilot rejects findings when evidence changes
 while a run is in progress. **Investigate** opens the selected finding and its evidence.
-**Run fleet investigation** starts fresh analysis across all environments and refreshes the dashboard.
+**Investigations → Run fleet investigation** starts fresh analysis across all environments and refreshes the dashboard.
+
+### Reading the Overview
+
+The health ring shows the percentage of the entire fleet confirmed healthy.
+Critical and degraded clusters count as unhealthy. The live lab has limited
+coverage and can be unknown. Select any health status or environment to open
+the corresponding group on **Clusters**.
+
+Investigation counts use one current stage per investigation in each store.
+An in-progress batch is visible only while its PostgreSQL transaction is active.
+Retired sample records stay in history. A missing live Pod still requires review.
+**Agent ranking** sorts the queue by the score assigned by triage.
+**Approvals** opens the original investigation for review.
+
+**Outcomes** counts distinct investigations triaged in the last 24 hours and
+independently verified recoveries. In a combined fleet these are live results only.
+Time to triage measures detection to the first recorded finding. Recovery time
+includes time waiting for a decision and ends with successful verification.
+Missing timings are shown as unavailable. Sample timestamps never contribute
+to live durations.
 
 ## Local API
 
@@ -303,9 +430,10 @@ while a run is in progress. **Investigate** opens the selected finding and its e
 | `GET /api/vulnerabilities?env=dev` | Review CVE samples for the selected environment. |
 | `POST /api/assistant` | Send `message`, `env`, optional `cluster_id`, `focus_id` and `focus_run_id`, and up to 10 messages in `history`. |
 | `GET /api/activity` | Last monitor observations and recent saved runs. |
-| `GET /api/investigations/{run_id}?env=dev` | Saved finding, versioned evidence, status and sibling runs. |
+| `GET /api/operations` | Current investigation stages, scan status and change decisions. The combined dashboard reads live results from `/live/api/operations` separately. |
+| `GET /api/investigations/{run_id}?env=dev` | Use a run UUID or legacy key to see the finding, linked records, assessments and decisions. |
 | `GET /api/knowledge` | Reviewed passages, applicability and index coverage. |
-| `GET /api/records?env=dev&kind=alert&source_id=ALR-364742` | Find the internal record ID. Optional filters include `cluster` and `include_removed`. |
-| `GET /api/records/{record_id}/history?env=dev` | Record versions and linked runs, newest first. |
+| `GET /api/records?env=dev&kind=alert&source_id=ALR-364742` | Find the record UUID (`record_uid`). Optional filters include `cluster` and `include_removed`. |
+| `GET /api/records/{record_id}/history?env=dev` | Use a record UUID or legacy key for versions, linked runs and decisions. |
 | `POST /api/records/{record_id}/triage?env=dev` | Fresh triage for an active alert and its group. |
 | `POST /api/triage/run?env=all` | Fresh dashboard triage across environments. |

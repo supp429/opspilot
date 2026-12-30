@@ -52,3 +52,22 @@ test('history requests retain record scope and can be cancelled', async (t) => {
   })
   assert.deepEqual(await api.recordHistory(9, 'dev', signal), { runs: [] })
 })
+
+test('identical numeric IDs use separate live and sample paths', async t => {
+  const urls = []
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    urls.push(url)
+    if (url.endsWith('/exercise')) assert.deepEqual(JSON.parse(opts.body), { action: 'prepare' })
+    return new Response('{}')
+  })
+  for (const name of ['aks-dev01','kind-dev01']) {
+    await api.investigation(6, 'dev', undefined, name)
+    await api.recordHistory(4, 'dev', undefined, name)
+    await api.investigate(4, 'dev', undefined, name)
+    await api.change(6, 'prepare', undefined, name)
+    await api.askAssistant({ cluster_id: name })
+  }
+  await api.exercise('prepare')
+  assert.deepEqual(urls.slice(0,5).map(url => '/live' + url), urls.slice(5,10))
+  assert.equal(urls[10], '/live/api/exercise')
+})

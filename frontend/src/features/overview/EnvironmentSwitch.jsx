@@ -5,8 +5,9 @@ export const environments = [
 ]
 
 export function EnvironmentSwitch({ env, onChange }) {
-  return <div className="env-switch" role="group" aria-label="Attention environment">
-    {[{ id: 'all', short: 'All' }, ...environments].map(({ id, short }) =>
-      <button key={id} type="button" aria-pressed={env === id} onClick={() => onChange(id)}>{short}</button>)}
-  </div>
+  return <select className="attention-select" value={env} aria-label="Attention environment"
+    onChange={e => onChange(e.target.value)}>
+    <option value="all">All</option>
+    {environments.map(({ id, short }) => <option key={id} value={id}>{short}</option>)}
+  </select>
 }

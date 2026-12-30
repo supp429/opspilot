@@ -1,20 +1,29 @@
+import { liveCluster } from '../../services/fleet.js'
+
 // Keep only bounded display data on this browser. Traces stay in the live session.
 export const historyKey = 'opspilot-chats-v1'
+const liveKey = 'opspilot-kind-chats-v1'
 const maxChats = 25
 const maxMessages = 40
 
-export function readChats() {
+function readKey(key) {
   try {
-    const chats = JSON.parse(localStorage.getItem(historyKey) || '[]')
+    const chats = JSON.parse(localStorage.getItem(key) || '[]')
     return chats.filter(c => typeof c?.id === 'string' && typeof c.title === 'string' &&
       Array.isArray(c.messages) && c.messages.length && c.messages.every(m =>
         ['assistant','user'].includes(m?.role) && typeof m.content === 'string'))
   } catch { return [] }
 }
 
+export function readChats() {
+  return [...readKey(historyKey), ...readKey(liveKey)]
+    .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)).slice(0, maxChats)
+}
+
 export function saveChats(chats) {
   try {
-    localStorage.setItem(historyKey, JSON.stringify(chats))
+    localStorage.setItem(historyKey, JSON.stringify(chats.filter(c => c.cluster_id !== liveCluster)))
+    localStorage.setItem(liveKey, JSON.stringify(chats.filter(c => c.cluster_id === liveCluster)))
     return true
   } catch { return false }
 }

@@ -41,24 +41,97 @@ assignments and triage statuses are simulated. Do not add real company systems, 
 ## Roadmap
 
 1. **Done:** a dashboard, scoped assistant and read-only triage agent backed by PostgreSQL.
-2. Live data from a Kubernetes/OpenShift MCP server, read-only.
+2. **Week 3:** `k8s-monitoring-agent` (Cluster Monitoring Agent) reads pod status and events
+   through read-only Kubernetes MCP. Start `k8s-triage-agent` when current container status shows
+   `ImagePullBackOff`. Use matching events as evidence. An event alone cannot open
+   an alert. Keep the lab separate from the sample snapshot and its fixed clock.
 3. **Week 2:** cited retrieval for ImagePullBackOff. Extend coverage to additional alert types later.
 4. ServiceNow integration for incidents and changes. Any write needs human approval first.
-5. More agents (remediation, change risk, capacity) under a supervisor.
+5. **Week 3:** `k8s-admin-agent` handles individually approved lab image changes.
+   Broader remediation, change risk and capacity under a supervisor are future work.
 6. A CVE agent to refresh the official Kubernetes feed and assess applicability against inventory.
    The current CVE card uses a saved public feed selection with simulated cluster matches.
+7. **Future:** integrate Prometheus Alertmanager. Configure background triage by
+   environment, cluster and alert type. Link matching reports to one investigation.
+   Week 3 has no Prometheus dependency or rule delay.
+8. **Required for production:** deploy the Kubernetes MCP server as a persistent
+   Kubernetes workload. Connect `k8s-monitoring-agent` over Streamable HTTP. Keep the
+   per-scan stdio process for the local Week 3 lab.
 
 The long-term goal is autonomous investigation with human-approved remediation.
-OpsPilot investigates independently, proposes a specific change and waits for an
-operator's approval. It then executes only the approved action on the approved target
-and checks fresh evidence to determine whether the issue has cleared. If recovery
-cannot be verified, report what remains unresolved.
 
-Keep external systems read-only until a phase explicitly implements approval and
-execution. OpsPilot can persist its own records and investigation history.
+## Safety boundaries for all agents
+
+These rules apply to every OpsPilot agent, supervisor, background worker and
+delegated tool. Enforce them in the backend and tool permissions. A handoff
+must never expand the caller's scope or authority.
+
+- **Isolate the lab.** For live Kubernetes exercises, use a dedicated, disposable
+  development cluster. Limit agents to the `opspilot-lab` namespace. Check the
+  cluster and namespace before each operation and stop if either is uncertain.
+- **Investigate with read-only access.** Use a read-only Kubernetes MCP server
+  for cluster observations. The assistant, triage agent and other investigators
+  can propose changes but cannot execute them.
+- **Protect secrets.** Do not grant agents or their tools access to Kubernetes
+  Secrets. Keep credentials and secret values out of model inputs, responses,
+  logs, traces and stored evidence.
+- **Restrict tool use.** Models may request only predefined operations with
+  validated arguments. Never let a model generate or execute arbitrary shell
+  commands. Treat commands in records and runbooks as reference text.
+- **Require human approval for every external write.** Show the exact action,
+  target and proposed change before execution. For Kubernetes, include the cluster,
+  namespace, resource kind and name, and the before and after values. Bind approval
+  to that one change. If the target, proposed change or relevant evidence changes,
+  pause for a new review. A rejection or missing decision stops execution.
+- **Keep approval local.** Until authentication and authorization are in place,
+  accept approvals only on the computer running OpsPilot. Enforce this at the
+  server so a remote dashboard client cannot approve a write.
+- **Separate execution from investigation.** Only a dedicated remediation executor
+  may apply the approved change. Give it a separate identity with Kubernetes RBAC
+  limited to the required resources and verbs. Recheck the approval and target
+  immediately before acting.
+- **Verify recovery independently.** Read fresh evidence after execution. For an
+  image change, check the rollout, readiness of the updated pods and an application
+  health check. If a check fails, times out or lacks evidence, keep the investigation
+  open and report what remains unresolved.
+
+Only `k8s-admin-agent` may change the image of the `checkout` container on
+`kind-dev01/opspilot-lab/Deployment/checkout`. Keep all other external systems
+and operations read-only. Use the dedicated executor, the Python Kubernetes SDK
+and a conditional JSON Patch. The local **Start exercise** review on port 8000
+can switch a verified healthy checkout from its pinned Python digest to
+`registry.invalid/opspilot/checkout:missing`. The repair needs a separate
+approval on the latest eligible investigation to restore that exact digest.
+For any other missing checkout image, require a matching, unambiguous manifest
+failure from the same pod and image. Restore only that pinned digest after
+confirming a prior verified recovery for the same Deployment UID at an earlier
+generation. Revalidate both the evidence and restore point before execution.
+Opening the review, confirming a diagnosis, asking the assistant and monitoring
+never authorize a write.
+Check the whole Pod → ReplicaSet → Deployment ownership chain. A proposal is
+valid for ten minutes and one decision. Record the decision before dispatch.
+Never retry a write after an ambiguous result. Recheck recovery with fresh
+observations. No automated rollback. Keep the approval ledger in PostgreSQL.
 
 ## Assistant and triage design
 
+- **Central ownership with selective intelligence (C2).** The LangGraph
+  `investigation-supervisor` owns all investigations from correlation through
+  verified recovery. Route dashboard, assistant, record and worker requests
+  through it. Keep simple record lookups outside the investigation graph.
+  Prioritize pending groups before assigning `k8s-triage-agent`. Each specialist
+  controls its own checks within the backend's scope and permissions.
+- Routine supervision is deterministic. For conflicting pull signals, image pulls
+  across namespaces or multi-namespace groups with a P1 incident, the supervisor
+  can use LangChain Deep Agents on PostgreSQL sample records. Only delegate
+  scoped symptom, timeline and reviewed guidance checks. Never enable default
+  file, shell or general-purpose tools. Only counts, normalized categories and
+  relative timing go to this planner. Preserve human handoffs and fall back to
+  local checks on failure. Keep lab coordination local and preserve its
+  separate, bounded triage planner. See [supervisor limits](backend/README.md#investigation-supervisor).
+- Save assignments, checks, source references and disposition with each new
+  assessment. Preserve historical assessments and their approval ledger.
+  The supervisor cannot approve or execute changes.
 - The assistant uses a hybrid approach. Answer from current evidence, existing findings
   and retrieved knowledge when sufficient. Offer a fresh investigation when needed and
   invoke triage when the operator explicitly requests it.
@@ -71,10 +144,20 @@ execution. OpsPilot can persist its own records and investigation history.
   totals and timelines from records. Let GPT draft cited summaries, assessments and checks.
   Validate the source numbers before rendering. Keep historical case scope independent of
   the current cluster. Treat planned change windows as leads and never execute example commands.
-- The triage agent has two read-only modes. In the background it investigates active
+- Keep `k8s-monitoring-agent` deterministic. It publishes the pod identity, image,
+  current status, recognized error signals and matching event reasons to PostgreSQL.
+  Keep raw cluster messages out of prompts and investigation history.
+- `k8s-triage-agent` has two read-only modes. In the background it investigates active
   alerts autonomously, even when nobody has the dashboard or chat open. On demand, the
   assistant or another agent can request an investigation of a specific alert or group
   within its scope.
+- In the Kubernetes lab use rules for a clear failure. On ambiguous evidence allow
+  at most two GPT decisions to choose from remaining checks or request human review.
+  Send only normalized signals, event reasons, counts and check names to the planner.
+  Code owns the target, tool arguments, scope checks and final assessment. Recheck
+  pod UID, container, image and state before reading events. Refresh guidance when
+  new evidence changes the query. Use rules on planner failure and request human
+  review when evidence is insufficient or conflicting. Save steps with the finding.
 - Continue monitoring acknowledged alerts until resolution. Reinvestigate them
   automatically only when severity, symptoms or relevant evidence change.
   Acknowledgment alone does not trigger another run. On-demand triage remains available.
@@ -92,9 +175,17 @@ execution. OpsPilot can persist its own records and investigation history.
 - Persist every alert, incident, change, CVE and future operational item as a record
   in PostgreSQL, including items that have never been triaged. Retain the source
   identity so repeated imports can update the same record.
-- Link each background or on-demand investigation to the records it examined. A single
-  investigation can cover several records, and each record can have many investigations.
-  Preserve earlier findings and the evidence used for each run.
+- Assign PostgreSQL UUIDs to records, investigations and triage runs. Preserve
+  numeric joins and source references. Copy and look up full UUIDs, never a short
+  display label. Keep identifiers out of the diagnostic fingerprint.
+- **Agreed investigation design.** An investigation has its own stable identity and
+  owns a shared chronological history. Link matching records to the active investigation
+  as they arrive. Adding a record or starting another triage run preserves that identity.
+  Each record keeps its source identity, metadata and source status. Track OpsPilot
+  progress separately and show the relevant history on each linked record.
+- A record can participate in multiple investigations. Distinguish records being
+  investigated from supporting evidence. Preserve the findings, exact record versions
+  and approvals associated with each run, even as the investigation's membership changes.
 - Keep public CVE advisory information separate from each cluster's simulated assessment.
   Triage on one cluster must not change the status of another cluster's assessment.
 
@@ -157,9 +248,26 @@ execution. OpsPilot can persist its own records and investigation history.
 - **Operations database:** PostgreSQL 18 in Docker Compose, Psycopg 3 and python-dotenv.
 - **RAG:** LangChain Core, langchain-text-splitters, langchain-postgres with
   SQLAlchemy and psycopg, pgvector and pg_textsearch.
-- **Agents:** LangGraph. The assistant runs `select_context -> respond`. Triage runs
-  `load_context -> correlate -> reason -> rank`. Preserve legacy Claude support and
-  the fallback rules in `backend/app/agents/triage/playbooks.py`. The UI shows which engine ran.
+- **Agents:** LangGraph and LangChain Deep Agents. The assistant runs
+  `select_context -> respond`. The supervisor runs
+  `load_context -> correlate -> prioritize -> dispatch -> rank`. Preserve legacy Claude support and
+  the fallback rules in `backend/app/agents/k8s_triage_agent/playbooks.py`. The UI shows which engine ran.
+- **Kubernetes lab:** kind, kubectl for operator setup, containers/kubernetes-mcp-server
+  v0.2.0 and the official Python MCP SDK. Use only `pods_list_in_namespace` and
+  `events_list` with the dedicated reader. Run the monitor and optional standalone
+  lab UI with `OPSPILOT_K8S_LAB=1` to use the isolated PostgreSQL schema. The collector never
+  invokes kubectl. Set `OPSPILOT_TRIAGE_PLANNER=openrouter` in both processes
+  to enable GPT check selection while leaving lab chat and retrieval local with
+  `LLM_PROVIDER=''`. See [the lab guide](backend/lab/README.md).
+- **Combined fleet:** Use `OPSPILOT_FLEET_LAB=1` on the main web server with
+  `OPSPILOT_K8S_LAB` unset. Show `kind-dev01` under Development alongside the
+  samples. Keep live scans, chat context, record IDs, approvals and triage caches
+  separate from sample data. Scope live requests to the loopback-only `/live/api`
+  routes. Image pull coverage alone cannot establish overall cluster health.
+- **Lab execution:** Enable `OPSPILOT_K8S_ADMIN=1` only on the loopback main
+  UI on port 8000 or standalone lab UI on port 8001 with `--no-proxy-headers`.
+  Leave the monitor, assistant and triage read-only. Keep the SDK executor
+  credentials outside the repository.
 - **Frontend:** React 19, Vite 8, Recharts 3, lucide-react. Node 20.19+.
 - **UI theme:** Adminator v4.5.1 by Colorlib, MIT licensed. Its SCSS is vendored unchanged in
   `frontend/src/vendor/adminator/` with its LICENSE. Keep the footer credit. Build UI with Adminator's
@@ -173,8 +281,12 @@ execution. OpsPilot can persist its own records and investigation history.
     backend/app/main.py             FastAPI assembly and frontend serving
     backend/app/api/                HTTP routes, scope checks and dashboard cache
     backend/app/agents/assistant/   chat routing, investigation reports and replies
-    backend/app/agents/triage/      correlation, reasoning, playbooks and ranking
+    backend/app/agents/supervisor/  lifecycle, dispatch and bounded Deep Agents coordination
+    backend/app/agents/k8s_monitoring_agent/   lab pod status and event collection
+    backend/app/agents/k8s_triage_agent/       investigation, correlation and ranking
+    backend/app/agents/k8s_admin_agent/        approval, conditional patch and verification
     backend/app/tools/              shared read-only operational queries
+    backend/app/tools/kubernetes/   scoped MCP client and normalized observations
     backend/app/rag/                chunking, indexing, hybrid retrieval and citations
     backend/app/storage/            records, sample import, history and SQL in sql/
     backend/app/llm/                hosted model selection and embeddings
@@ -190,8 +302,8 @@ execution. OpsPilot can persist its own records and investigation history.
     frontend/src/services/          API client and dashboard loading
 
 Keep each agent's graph, prompts and schemas in its package. Use the public
-`app.agents.assistant.run_assistant` and `app.agents.triage.run_triage` functions
-from callers. Keep FastAPI dependencies in the API layer and application entry point.
+`app.agents.assistant.run_assistant` and `app.agents.supervisor.run_triage` functions
+from callers. Keep `app.agents.k8s_triage_agent.run_triage` as a compatibility entry point. Keep FastAPI dependencies in the API layer and application entry point.
 Keep the `app.ingest`, `app.rag` and `app.monitor` commands working.
 
 ## Run
@@ -216,6 +328,9 @@ Run `uv run python -m app.monitor` separately from `backend/` for background tri
   ml-training, ray-system. System namespaces follow the platform (OpenShift uses `openshift-*`).
 - Only OpenShift clusters have etcd metrics and master nodes; AKS, EKS and GKE manage the control plane.
 - Planted problems live in `STORIES` in the generator and always fire, so triage can find them.
+  Keep clusters outside the five stories healthy, with no failing pods or alerts.
+  Preserve the seeded story IDs and timestamps, one standalone warning on aks-dev01
+  and a small set of acknowledged alerts for exercising queue filters.
 - `data/as_of.txt` fixes "now" for the sample data. Delete it to use the real clock.
 - `data/cve_feed_snapshot.json` is a selected snapshot of the Kubernetes official CVE feed.
   `vulnerabilities.csv` adds simulated cluster assignments and triage states. Regeneration is offline.
@@ -227,22 +342,49 @@ Run `uv run python -m app.monitor` separately from `backend/` for background tri
 - Brand: a simplified blue compass, a 21px Inter Tight OpsPilot wordmark with Pilot in the primary
   accent, and the subtitle "Agentic SRE". The sidebar and compact mobile brand link to Overview.
   Use the same SVG mark for the favicon and theme-aware UI icon; keep brand styles in app.css.
-- Overview is fleet-wide. Keep a cluster health total with healthy/unhealthy graphic, an incident
-  card listing incidents by priority, and one immediate-attention card with manual previous/next arrows.
-  Unhealthy means critical or degraded. No separate firing-alert or not-ready-node KPI cards.
-- Keep the compact assistant launcher above fleet health and the leading finding. On phones show the
-  finding first. Investigate opens that exact finding. Ask OpsPilot includes its alert and cluster.
-  Keep the engine and sources inside the investigation. Distinguish agent rank from incident priority.
-- Show Production, Test and Development separately in fleet health and the Clusters card. Open all
+- The hybrid Overview answers three questions about fleet health, work underway and
+  human decisions. Center Ask OpsPilot and its suggested questions above the counts
+  for clusters, firing alerts, open incidents and unique CVEs. Keep the health ring,
+  investigation stages, attention inbox, agent status, measured outcomes and a
+  Knowledge summary. Use clickable counts and keep long
+  descriptions, tables and exercise controls on their own pages.
+- Count each investigation once per store, using its current stage. A completed
+  triage is distinct from a verified recovery. Only report measured timings on the
+  live clock. Keep approvals linked to their original run. Run fleet investigation
+  belongs in Investigations. Keep the engine and sources inside the investigation.
+- Open Investigations on active cases. Keep filter and row selection on return
+  from the preview or a saved assessment. Use the action, outcome, actor and time
+  to distinguish entries. Keep technical run identifiers inside expanded details.
+- Keep **Human review** local and tied to the latest saved assessment. Record
+  actions, actor, timestamp and outcome. Offer bounded choices for context,
+  checks, diagnosis, dismissal, manual verification and internal escalation.
+  Operator reports are leads. Recheck evidence independently. Dismissal applies
+  to one assessment and preserves source monitoring. Only verified recovery
+  counts as resolution. Never send external notifications from an escalation.
+- Lead investigation details with record metadata and a milestone timeline. Show
+  the shared history as a thread of timestamped entries with the responsible agent
+  or human, the action and outcome. Expand entries to inspect the run, checks,
+  evidence, sources and decisions. Use the thread to open earlier assessments
+  and return to the latest one. Keep chat and fresh triage in the top bar.
+  Compare saved assessments and explain supervisor decisions from their recorded
+  evidence without triggering triage. Keep change reviews in the investigation.
+- Unhealthy means critical or degraded. Unknown is separate and stays in the
+  fleet denominator. Show Production, Test and Development on Clusters and in fleet health. Open all
   three groups by default, ordered by health within each group. Keep firing alerts, not-ready nodes,
-  degraded operators and Ask visible on mobile. Only the immediate-attention card has an environment
+  degraded operators and Ask visible on mobile. Only Needs your attention has an Overview environment
   selector (All/Prod/Test/Dev, default All). Use loaded data without API calls or scroll resets.
 - Cluster totals, incidents (P1/P2/P3 order with ownership) and CVEs always cover all environments.
   Group CVEs by advisory with links to the official sources. Keep simulated matches, triage status,
   next steps and history separate for each cluster.
-- Keep the Assistant page focused on chat. Omit the dashboard heading, reload controls, storage labels
-  and scope dropdowns. Keep the composer visible while replies scroll. Put source links, model details
-  and data timestamps under **View reasoning and sources**.
+- Keep the Assistant page focused on chat. Place Back, History and New chat above the conversation
+  in the chat area. Keep the top bar for the tenant, theme control and profile. Omit the dashboard
+  heading, reload controls, storage labels and scope dropdowns. Keep the composer visible
+  while replies scroll. Put source links, model details and data timestamps under
+  **View reasoning and sources**.
+- The Overview launcher opens the full Assistant. On other work pages, center a compact
+  Ask OpsPilot field in the top bar and open a side panel without losing page filters.
+  Use the displayed finding and exact run for questions from an investigation.
+  Ctrl+K or Cmd+K focuses the visible question field. Respect open dialogs.
 - General chat starts across all environments. Use the Overview launcher, contextual Ask actions or a
   question naming a cluster or environment to narrow scope. Display active scope as text. **New chat**
   clears the active conversation and cancels pending requests. Overview filters are independent of chat.
@@ -255,9 +397,14 @@ Run `uv run python -m app.monitor` separately from `backend/` for background tri
   when returning from record details, contextual chat and investigations. Link saved findings
   to their original record versions. A verified alert resolution needs newer evidence explicitly
   resolving every subject alert. Service recovery needs separate confirmation.
-- Agent activity separates dashboard coverage, snapshot time and worker scans. Display the last
-  successful scan even if no findings changed. Knowledge Base lists only reviewed passages and
-  shows their applicable scope and indexing status. Keep drafts out of search and browsing.
+- Keep the tenant name on the left of the top bar and the profile icon, display name
+  and theme control on the right. The hardcoded profile is for display only. Keep sample
+  and live snapshot times, dashboard refresh, last attempt and last successful scan
+  separate in Agent activity, even if no findings changed.
+- Knowledge opens on Dashboard. Count reviewed documents by stable filename and measure
+  indexing and embedding coverage by passage. Show unavailable index data clearly in CSV mode.
+  Dashboard counts open the filtered Library. Citations go directly to the exact reviewed
+  passage. Keep drafts out of counts, search and browsing.
 - For follow-ups asking whether an issue is happening on other clusters, compare firing and
   acknowledged alerts by alert name within the allowed environment. Keep the original cluster in
   focus, give a short snapshot-based answer and show coverage in the trace. Skip triage and RAG.

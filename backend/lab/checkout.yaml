@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: opspilot-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout-lab
+  template:
+    metadata:
+      labels:
+        app: checkout-lab
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: checkout
+          image: registry.invalid/opspilot/checkout:missing
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-I", "-B", "-c"]
+          args:
+            - |
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+
+              class Checkout(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      self.send_response(200 if self.path in ("/healthz", "/ready") else 404)
+                      self.end_headers()
+                      self.wfile.write(b"checkout lab")
+
+              HTTPServer(("0.0.0.0", 8080), Checkout).serve_forever()
+          startupProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

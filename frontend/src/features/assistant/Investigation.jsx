@@ -22,6 +22,7 @@ export function Evidence({ source }) {
   if (finding) return <>
     <p>{source.triggered_now ? 'Fresh triage' : 'Triage finding'} · {source.confidence} confidence</p>
     <p><strong>Likely cause</strong> · {finding.likely_cause}</p>
+    {source.supervisor_summary && <p><strong>Investigation supervisor</strong> · {source.supervisor_summary}</p>}
     <p><strong>Impact</strong> · {finding.impact}</p>
     <ol>{finding.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
   </>
@@ -42,7 +43,7 @@ function SourcePreview({ source, number, close, onSource }) {
     </header>
     {source.cluster_id && source.kind !== 'knowledge' && <small>{source.cluster_id}</small>}
     <Evidence source={source} />
-    {onSource && source.kind === 'knowledge' && <button className="text-action" onClick={() => onSource(source)}>Open in Knowledge Base</button>}
+    {onSource && source.kind === 'knowledge' && <button className="text-action" onClick={() => onSource(source)}>Open in Library</button>}
     {onSource && source.run_id && <button className="text-action" onClick={() => onSource(source)}>Open saved run</button>}
   </dialog>
 }
@@ -95,7 +96,7 @@ export function Investigation({ message, onSource }) {
       {diagnosis && <TriangleAlert size={19} aria-hidden />}
       <h2>{report.title}</h2>
       {triage && <button aria-haspopup="dialog" onClick={() => setSelected(report.triage)}>
-        {triage.triggered_now ? 'Saved fresh triage' : 'Triage'} · {triage.label} [{report.triage}]
+        {triage.triggered_now ? 'Saved fresh triage' : 'View triage assessment'} [{report.triage}]
       </button>}
     </div>
     <div className="report-scope">

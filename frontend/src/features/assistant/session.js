@@ -1,3 +1,5 @@
+import { liveCluster } from '../../services/fleet.js'
+
 function chatId() {
   // A plain HTTP connection over Wi-Fi exposes getRandomValues but may omit randomUUID.
   if (crypto.randomUUID) return crypto.randomUUID()
@@ -12,7 +14,7 @@ export function createAssistantSession(api, publish, initialEnv = 'prod', rememb
   })
   let state = blank(initialEnv, null, null)
   let controller = null
-  const update = (patch) => { state = { ...state, ...patch }; publish(state) }
+  const update = (patch) => { state = { ...state, freshAssessment: null, ...patch }; publish(state) }
   const cancel = () => { controller?.abort(); controller = null }
   const reset = (env, cluster_id = null, context = null) => {
     cancel()
@@ -27,6 +29,12 @@ export function createAssistantSession(api, publish, initialEnv = 'prod', rememb
   const send = async (text) => {
     const message = text.trim()
     if (!message || state.loading) return
+    // A conversation must never carry live history or numeric run IDs into the sample API.
+    const live = state.cluster_id === liveCluster
+    const namesLive = /\bkind-dev01\b|\bALR-3\d{6}\b/i.test(message)
+    const namesSample = /\b(?:aks|eks|gke|ocp)-(?:dev|test|prod)\d+\b/i.test(message)
+    if (namesLive && !live && ['dev', 'all'].includes(state.env)) reset(state.env, liveCluster)
+    else if (live && namesSample && !namesLive) reset('all')
     const previous = state.messages
     const request = { env: state.env, cluster_id: state.cluster_id, message,
       history: previous.slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })) }
@@ -40,11 +48,12 @@ export function createAssistantSession(api, publish, initialEnv = 'prod', rememb
       if (controller !== active) return
       const named = message.match(/\b(?:ALR-\d+|INC\d+|CHG\d+|CVE-\d{4}-\d+)\b/i)
       const changed = named && named[0].toUpperCase() !== state.context?.id
-      const fresh = result.sources?.find(s => s.kind === 'triage' && s.triggered_now)
+      const fresh = result.sources?.find(s => s.kind === 'triage' && s.triggered_now && s.run_id && s.cluster_id === request.cluster_id)
       let context = result.cluster_id === state.cluster_id && !changed ? state.context : null
       if (fresh && context) context = { ...context, runId: fresh.run_id }
-      update({ env: result.env, cluster_id: result.cluster_id,
-        context,
+      update({ env: result.env, cluster_id: request.cluster_id === liveCluster ? liveCluster : result.cluster_id,
+        context, freshAssessment: fresh && context && request.focus_run_id
+          ? { cluster: request.cluster_id, from: request.focus_run_id, to: fresh.run_id } : null,
         messages: [...state.messages, { role: 'assistant', content: result.answer, ...result }], loading: false })
       remember(state)
     } catch (error) {

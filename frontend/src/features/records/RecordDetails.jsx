@@ -1,3 +1,5 @@
+import { Stage } from '../triage/Stage.jsx'
+import { PublicId } from '../../components/PublicId.jsx'
 import { MessageSquare, ScanSearch } from 'lucide-react'
 import { RecordHistory } from '../../components/RecordHistory.jsx'
 import { matchesFinding, recordId } from './queue.js'
@@ -9,10 +11,15 @@ const fields = {
   opened_at: 'Opened', fired_at: 'Fired', updated_at: 'Updated', planned_start: 'Planned start', planned_end: 'Planned end',
 }
 
-export function RecordDetails({ row, findings, onAsk, onFinding, onRun, pending, error }) {
+export function RecordDetails({ row, ops, findings, onAsk, onFinding, onRun, pending, error }) {
+  const current = ops?.cases.find(c => c.cluster_id === row.cluster_id && c.alert_ids?.includes(row.alert_id))
   const linked = findings.filter(f => matchesFinding(row, f))
   return <section className="record-details">
     <span className="eyebrow">{recordId(row)}{row.snapshotVersion && ' · Evidence v' + row.snapshotVersion}</span>
+    {row.record_uid && <div className="case-pair record-identity">
+      <PublicId uid={row.record_uid} prefix="REC" name="record"/>
+      {current && <Stage stage={current.stage}/>}
+    </div>}
     <h3>{row.alertname || row.short_description}</h3>
     {row.summary && <p>{row.summary}</p>}
     {row.change_id && <p>A planned window alone does not establish the cause of a failure.</p>}

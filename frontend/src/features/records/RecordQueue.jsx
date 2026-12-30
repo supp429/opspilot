@@ -1,3 +1,4 @@
+import { stages } from '../overview/operations.js'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MessageSquare, ScanSearch, Search } from 'lucide-react'
 import { Badge } from '../../components/Badge.jsx'
 import { Card } from '../../components/Card.jsx'
@@ -17,7 +18,7 @@ function Choice({ label, value, options, onChange }) {
 
 const noHistory = async () => []
 
-export function RecordQueue({ kind, rows, asOf, filters, setFilters, findings, onRecord, onFinding, onRun, pending }) {
+export function RecordQueue({ kind, rows, liveRecords, ops, asOf, filters, setFilters, findings, onRecord, onFinding, onRun, pending }) {
   const alerts = kind === 'alerts'
   const { data: records, error, retry } = useResource(alerts && rows[0]?.record_id ? api.alertHistory : noHistory)
   const latest = new Map(records?.map(record => [record.record_id, record]))
@@ -61,26 +62,27 @@ export function RecordQueue({ kind, rows, asOf, filters, setFilters, findings, o
         const linked = findings.filter(f => matchesFinding(r, f))
         const run = !linked.length && alerts && r.record_id
         const id = recordId(r)
-        const last = latest.get(r.record_id)
-        const status = pending === id ? 'Investigating' : !last ? null :
-          !last.latest_run_id ? 'Pending' : last.version === r.record_version && last.triage_status === 'Investigated'
-            ? 'Investigated' : 'Review required'
+        const last = r.live_as_of ? liveRecords?.find(item => item.record_id === r.record_id) : latest.get(r.record_id)
+        const activeCase = alerts && ops?.cases.find(c => c.cluster_id === r.cluster_id && c.alert_ids?.includes(id))
+        const status = pending === id ? 'In progress' : activeCase ? stages[activeCase.stage][0] : !last ? null :
+          !last.latest_run_id ? 'Open' : last.version === r.record_version && last.triage_status === 'Investigated'
+            ? 'Triaged' : 'Needs review'
         return <tr key={id + r.cluster_id}>
           <td><Badge kind={alerts ? r.severity === 'critical' ? 'danger' : r.severity === 'warning' ? 'warning' : 'primary'
             : r.priority === 1 ? 'danger' : r.priority === 2 ? 'warning' : 'primary'}>{alerts ? r.severity : 'P' + r.priority}</Badge></td>
           <td className="record-name"><button onClick={() => onRecord(r)}>
             <span>{r.alertname || r.short_description}</span><small className="cell-mono">{id}</small>
           </button></td>
-          <td><span className="cell-mono">{r.cluster_id}</span><small>{r.environment.toUpperCase()}</small></td>
+          <td><span className="cell-mono">{r.cluster_id}</span><small>{r.environment.toUpperCase()}{r.live_as_of && ' · Live'}</small></td>
           <td data-label={alerts ? 'Namespace' : 'Owner'}>{alerts ? r.namespace : r.assignment_group || 'Unassigned'}</td>
           <td><Badge kind={r.status === 'firing' ? 'warning' : 'primary'}>{r.status ? r.status === 'firing' ? 'Firing' : 'Acknowledged' : r.state}</Badge>
             {status && <small>{status}</small>}
           </td>
-          <td><time dateTime={r.fired_at || r.opened_at} title={r.fired_at || r.opened_at}>{timeAgo(r.fired_at || r.opened_at, asOf)}</time></td>
+          <td><time dateTime={r.fired_at || r.opened_at} title={r.fired_at || r.opened_at}>{timeAgo(r.fired_at || r.opened_at, r.live_as_of || asOf)}</time></td>
           <td><div className="row-actions">
             <button className="text-action" onClick={() => onRecord(r, true)} aria-label={'Ask OpsPilot about ' + id}><MessageSquare size={14}/>Ask OpsPilot</button>
             {linked.length === 1 ? <button className="text-action" onClick={() => onFinding(linked[0])}><ScanSearch size={14}/>Investigate</button>
-              : last?.latest_run_id ? <button className="text-action" onClick={() => onFinding({ ...r, run_id: last.latest_run_id })}><ScanSearch size={14}/>Open saved run</button>
+              : last?.latest_run_id ? <button className="text-action" onClick={() => onFinding({ ...r, run_id: last.latest_run_id, run_uid: last.latest_run_uid })}><ScanSearch size={14}/>Open saved run</button>
               : run && !records && !error ? <span className="cell-sub">Checking history…</span>
               : run ? <button className="text-action" disabled={!!pending} onClick={() => onRun(r)}><ScanSearch size={14}/>{pending === id ? 'Investigating…' : 'Run investigation'}</button>
               : <button className="text-action" onClick={() => onRecord(r)}>{linked.length ? linked.length + ' findings' : 'View summary'}</button>}

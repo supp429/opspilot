@@ -1,22 +1,5 @@
-"""LangGraph state and structured model output for triage."""
-from typing import TypedDict
-
+"""Structured specialist output for sample triage."""
 from pydantic import BaseModel, Field
-
-
-class State(TypedDict, total=False):
-    env: str
-    revision: str
-    trigger: str
-    as_of: str
-    target: int | None
-    alerts: list[dict]
-    incidents: list[dict]
-    changes: list[dict]
-    groups: list[dict]
-    findings: list[dict]
-    noise: dict
-    engine: str
 
 
 class Finding(BaseModel):

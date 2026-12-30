@@ -34,7 +34,7 @@ function AnswerSources({ message, onSource }) {
     {selected && <section className="knowledge-excerpt" aria-label="Source passage">
       <strong>{selected.document} · {selected.section}</strong>
       <p>{selected.excerpt}</p>
-      {onSource && <button className="text-action" onClick={() => onSource(selected)}>Open in Knowledge Base</button>}
+      {onSource && <button className="text-action" onClick={() => onSource(selected)}>Open in Library</button>}
     </section>}
   </>
 }
@@ -53,7 +53,7 @@ function Message({ message, onSource }) {
   </article>
 }
 
-export function Assistant({ chat, session, onSource, leading, onContext }) {
+export function Assistant({ chat, session, onSource, leading, onContext, lab }) {
   const [draft, setDraft] = useState('')
   const transcript = useRef(null)
   const lastMessage = useRef(null)
@@ -61,7 +61,11 @@ export function Assistant({ chat, session, onSource, leading, onContext }) {
   const empty = !chat.messages.length
   const latest = chat.messages.at(-1)
   const scope = chat.cluster_id || (chat.env !== 'all' && chat.env.toUpperCase())
-  const choices = leading ? [[Box, findingQuestion(leading)], ...prompts.slice(1)] : prompts
+  const choices = lab ? [
+    [Box, 'Show ImagePullBackOff alerts on kind-dev01'],
+    [Activity, 'Summarize cluster health'],
+    ...(leading ? [[Crosshair, findingQuestion(leading)]] : []),
+  ] : leading ? [[Box, findingQuestion(leading)], ...prompts.slice(1)] : prompts
 
   useEffect(() => {
     if (empty) {
@@ -128,7 +132,7 @@ export function Assistant({ chat, session, onSource, leading, onContext }) {
     </div>}
     <div className="chat-disclaimer">
       {scope && <span className="chat-scope" role="status"><Crosshair size={13} aria-hidden />{scope}</span>}
-      <span>Read-only · Sample data · Simulated CVE matches</span>
+      <span>{lab ? 'Read-only · Kubernetes lab · opspilot-lab' : 'Read-only · Sample data · Simulated CVE matches'}</span>
     </div>
   </section>
 }

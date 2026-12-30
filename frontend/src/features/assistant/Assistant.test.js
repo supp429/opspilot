@@ -87,7 +87,8 @@ test('investigation renders evidence with inline source buttons and preserves th
   const renderReply = report => render({ messages: [question, { ...reply, report }] })
   const html = renderReply(reply.report)
   assert.match(html, /Development · 2 active alerts/)
-  assert.match(html, /Saved fresh triage · Run 17/)
+  assert.match(html, /Saved fresh triage/)
+  assert.doesNotMatch(html, /Saved fresh triage · Run 17/)
   assert.match(html, /Source 2 · Image pull guide/)
   assert.match(html, /Affected workloads.*orders.*ALR-123.*firing.*search.*acknowledged/s)
   assert.match(html, /Timeline.*21:05.*First reported pull failure.*Verify pull permissions/s)
@@ -112,5 +113,5 @@ test('record replies show fleet totals, sortable alerts and saved run context', 
   assert.match(renderReport({ kind: 'cluster', totals: { healthy: 1 }, rows: [{ cluster_id: 'a' }] }), /Cluster health.*Healthy.*Unhealthy/s)
   assert.match(renderReport({ kind: 'history', count: 6, label: 'ALR-2', runs: [
     { id: 72, at: '2026-12-15T21:05:00', trigger: 'on_demand', version: 2, assessment: 'Review access.' },
-  ] }), /Triage history.*6 saved runs.*Run 72.*on demand.*Review access/s)
+  ] }), /Triage history.*6 saved runs.*Triage completed.*on demand.*Review access/s)
 })
